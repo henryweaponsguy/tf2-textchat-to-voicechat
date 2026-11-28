@@ -6,7 +6,7 @@ Text chat/voice chat scripts for TF2 available in Python and Bash. Run the scrip
 
 ## Available scripts
 
-`fortune` - reads a random fortune cookie fortune (from the `fortunes.txt` file) aloud[^4]
+`fortune` - reads a random fortune cookie fortune (from the `fortunes.txt` file) aloud[^4] [^5]
 
 `kill-announcer` - reads a custom message aloud when a target player dies[^2]
 
@@ -16,15 +16,15 @@ Text chat/voice chat scripts for TF2 available in Python and Bash. Run the scrip
 
 `notifications` - plays a notification sound when a player sends a text message[^1]
 
-`poll` - allows creating simple 'yes/no' polls[^1] [^4]
+`poll` - allows creating simple 'yes/no' polls[^1] [^4] [^5]
 
-`radio` - allows queuing YouTube videos to be downloaded and played next. Allows voting to skip the currently playing video (uses [yt-dlp](https://github.com/yt-dlp/yt-dlp) for downloading videos and [ffmpeg](https://ffmpeg.org) for audio normalization)[^1] [^4]
+`radio` - allows queuing YouTube videos to be downloaded and played next. Allows voting to skip the currently playing video (uses [yt-dlp](https://github.com/yt-dlp/yt-dlp) for downloading videos and [FFmpeg](https://ffmpeg.org) for audio normalization)[^1] [^4]
 
 `radio-browser` - `radio` modified to play videos directly in a web browser instead of downloading them (dedicated software for audio normalization is recommended, e.g. [master_me](https://github.com/trummerschlunk/master_me) or [LSP Autogain](https://lsp-plug.in/?page=manuals&section=autogain_stereo); config files for [Carla](https://kx.studio/Applications:Carla) are provided)[^1] [^4]
 
 `requests` - logs requests to console for easier tracking (e.g. for music requests). Converts YouTube URLs to titles automatically
 
-`sentence-mixer` - converts text messages to speech using files from the `voices/` directory (the ffmpeg version requires audio files to have the same parameters (channel count, codec, sample rate), otherwise the output audio will come out corrupted)[^1]
+`sentence-mixer` - converts text messages to speech using files from the `voices/` directory[^1] [^6]
 
 `soundboard` - converts valid text messages to sounds from the `sounds/` directory[^1]
 
@@ -38,7 +38,7 @@ Text chat/voice chat scripts for TF2 available in Python and Bash. Run the scrip
 
 `stt-text` - converts speech to text chat messages[^3] [^4]
 
-`timer` - starts a countdown timer[^1]
+`timer` - starts a countdown timer[^1] [^6]
 
 `translator` - translates text messages to English (requires downloading a translation model before running)[^2]
 
@@ -57,6 +57,10 @@ Text chat/voice chat scripts for TF2 available in Python and Bash. Run the scrip
 [^3]: Uses a speech recognition engine, [Vosk](https://alphacephei.com/vosk); requires downloading a speech recognition model before running
 
 [^4]: Requires setting up [text chat logging](#toggleable-text-chat-logging)
+
+[^5]: The TTS versions use TTS instead of text messages for announcements[^2]
+
+[^6]: The FFmpeg versions require audio files to have the same parameters (channel count, codec, sample rate), otherwise the output audio will come out corrupted
 
 ---
 
