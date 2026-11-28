@@ -96,7 +96,7 @@ replacements = [
     (re.compile(r"\([A-Za-z0-9_-]+\)$"), ""),
     (
         re.compile(
-            r"[\[\(]( *([48]k|hd|hq|music|official|remastered|audio|video)){1,7}[\]\)] *",
+            r"[\[\(]( *([48]k|hd|hq|music|official|remastered|audio|video|lyrics)){1,7}[\]\)] *",
             re.IGNORECASE,
         ),
         "",
@@ -189,7 +189,6 @@ def clear_text_message():
 
 
 def play_sound(sound):
-    # Match files
     matched_files = (
         list(Path(sound_dir).glob(f"{sound}.*"))
         + list(Path(sound_dir).glob(f"{sound} [0-9]*.*"))
@@ -334,14 +333,25 @@ def play_next():
 
         # Get the next video from the queue file
         with open(queue_file, "r+") as file:
-            video_id, title = file.readline().rstrip("\n").split("\t")
+            line = next((line.strip() for line in file if line.strip()), None)
 
+            if not line:
+                voting_open = False
+                current_video = None
+                return
+
+            video_id, title = line.split("\t", 1)
+
+            # Remove the current video from the queue file
             rest = file.read()
             file.seek(0)
             file.write(rest)
             file.truncate()
 
         current_video = video_id
+
+    if not video_id:
+        return
 
     print(f"\033[33m{'Now playing:':<25}{title}\033[0m")
 
@@ -496,9 +506,9 @@ with open(console_log, "r", encoding="utf-8", errors="ignore") as log:
                     f"{username}\033[0m"
                 )
 
-                send_text_message(f"[RADIO] Remaining votes: {remaining_vote_count}")
-
                 if remaining_vote_count > 0:
+                    send_text_message(f"[RADIO] Remaining votes: {remaining_vote_count}")
+
                     Thread(
                         target=play_sound,
                         args=(remaining_vote_count,),

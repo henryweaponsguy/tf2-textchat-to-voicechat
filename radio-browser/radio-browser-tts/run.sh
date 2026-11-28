@@ -109,6 +109,7 @@ mkdir -p "${script_dir}/queue"
 runtime_options=(
     --new-session
     --die-with-parent
+    --clearenv
     --unshare-user
     --unshare-ipc
     --unshare-pid
@@ -131,6 +132,7 @@ runtime_options=(
     --ro-bind "/run/user/${UID}/pulse/native" "/run/user/${UID}/pulse/native"
     --ro-bind "$venv" "$venv_sandboxed"
     --ro-bind "${HOME}/.steam/steam/steamapps/common/Team Fortress 2/tf/console.log" "/app/console.log"
+    --bind "${HOME}/.steam/steam/steamapps/common/Team Fortress 2/tf/cfg/overrides/message.cfg" "/app/message.cfg"
     --ro-bind "${script_dir}/index.html" "/app/index.html"
     --ro-bind "${script_dir}/radio.py" "/app/radio.py"
     --ro-bind "${script_dir}/models" "/app/models"

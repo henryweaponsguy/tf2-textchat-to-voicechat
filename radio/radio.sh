@@ -97,7 +97,7 @@ re_video_id="\(([A-Za-z0-9_-]+)\)$"
 
 replacements=(
     -e "s/\([A-Za-z0-9_-]+\)$//g"
-    -e "s/[[\(]( *([48]k|hd|hq|music|official|remastered|audio|video)){1,7}[]\)] *//gI"
+    -e "s/[[\(]( *([48]k|hd|hq|music|official|remastered|audio|video|lyrics)){1,7}[]\)] *//gI"
 )
 
 
@@ -190,7 +190,7 @@ download_file() {
             -o "$queue_dir/%(title)s ($video_id).%(ext)s" \
             --no-playlist \
             --quiet \
-            -- "$video_id"
+            -- "$video_id" >/dev/null 2>&1
 
         # Check if the file has been downloaded successfully
         if [[ ! -f "$audio_file" ]]; then
@@ -302,90 +302,86 @@ download_file() {
 }
 
 download_queue() {
-    while [[ -s "$download_queue_file" ]]; do
-        local video_id username
-        IFS=$'\t' read -r video_id username < "$download_queue_file"
+    local video_id username
+    IFS=$'\t' read -r video_id username < "$download_queue_file"
 
-        local audio_file=$(download_file "$video_id" "$username")
-        local audio_file_stem=${audio_file##*/}
-        audio_file_stem=${audio_file_stem%.*}
+    local audio_file=$(download_file "$video_id" "$username")
+    local audio_file_stem=${audio_file##*/}
+    audio_file_stem=${audio_file_stem%.*}
 
-        # Check if the file has been downloaded
-        if [[ -z "$audio_file" ]]; then
-            printf "\033[32m%-25s%s\033[0m\n" "Failed to download:" "$video_id" >&2
-        # Check if the file is queued already
-        elif grep -Fxq "$audio_file" "$queue_file"; then
-            printf "\033[32m%-25s%s\033[0m\n" "Already in the queue:" "$audio_file_stem" >&2
-        # Check if the file has been recently played
-        elif grep -Fxq "$audio_file" "$recently_played_file"; then
-            printf "\033[32m%-25s%s\033[0m\n" "File recently played:" "$audio_file_stem" >&2
-        else
-            # Queue the file
-            printf "%s\n" "$audio_file" >> "$queue_file"
-            printf "\033[32m%-25s%s\033[0m\n" "Queued:" "$audio_file_stem" >&2
+    # Check if the file has been downloaded
+    if [[ -z "$audio_file" ]]; then
+        printf "\033[32m%-25s%s\033[0m\n" "Failed to download:" "$video_id" >&2
+    # Check if the file is queued already
+    elif grep -Fxq "$audio_file" "$queue_file"; then
+        printf "\033[32m%-25s%s\033[0m\n" "Already in the queue:" "$audio_file_stem" >&2
+    # Check if the file has been recently played
+    elif grep -Fxq "$audio_file" "$recently_played_file"; then
+        printf "\033[32m%-25s%s\033[0m\n" "File recently played:" "$audio_file_stem" >&2
+    else
+        # Queue the file
+        printf "%s\n" "$audio_file" >> "$queue_file"
+        printf "\033[32m%-25s%s\033[0m\n" "Queued:" "$audio_file_stem" >&2
 
-            # Add the file to the recently played files list
-            printf "%s\n" "$audio_file" >> "$recently_played_file"
+        # Add the file to the recently played files list
+        printf "%s\n" "$audio_file" >> "$recently_played_file"
 
-            if (( recently_played_length > -1 )); then
-                tail -n "$recently_played_length" "$recently_played_file" > "$recently_played_file.tmp"
-                mv "$recently_played_file.tmp" "$recently_played_file"
-            fi
+        if (( recently_played_length > -1 )); then
+            tail -n "$recently_played_length" "$recently_played_file" > "$recently_played_file.tmp"
+            mv "$recently_played_file.tmp" "$recently_played_file"
         fi
+    fi
 
-        # Remove the current file from the download queue file
-        tail -n +2 "$download_queue_file" > "$download_queue_file.tmp" && cat "$download_queue_file.tmp" > "$download_queue_file" && rm "$download_queue_file.tmp"
-    done
+    # Remove the current file from the download queue file
+    tail -n +2 "$download_queue_file" > "$download_queue_file.tmp" && cat "$download_queue_file.tmp" > "$download_queue_file" && rm "$download_queue_file.tmp"
 }
 
 play_queue() {
-    while [[ -s "$queue_file" ]]; do
-        local audio_file=$(head -n 1 "$queue_file")
-        local audio_file_stem=${audio_file##*/}
-        local audio_file_stem=${audio_file_stem%.*}
+    local audio_file=$(head -n 1 "$queue_file")
+    local audio_file_stem=${audio_file##*/}
+    local audio_file_stem=${audio_file_stem%.*}
 
-        # Remove the current file from the queue file
-        tail -n +2 "$queue_file" > "$queue_file.tmp" && cat "$queue_file.tmp" > "$queue_file" && rm "$queue_file.tmp"
+    # Remove the current file from the queue file
+    tail -n +2 "$queue_file" > "$queue_file.tmp" && cat "$queue_file.tmp" > "$queue_file" && rm "$queue_file.tmp"
 
-        if [[ -f "$audio_file" ]]; then
-            printf "\033[33m%-25s%s\033[0m\n" "Now playing:" "$audio_file_stem" >&2
+    if [[ -f "$audio_file" ]]; then
+        printf "\033[33m%-25s%s\033[0m\n" "Now playing:" "$audio_file_stem" >&2
 
-            local video_id=""
-            if [[ "$audio_file_stem" =~ $re_video_id ]]; then
-                video_id="${BASH_REMATCH[1]}"
-            fi
-
-            local clean_title="$(sed -E "${replacements[@]}" <<< "$audio_file_stem")"
-
-            if (( RANDOM % 100 < interlude_chance )); then
-                play_sound "interlude"
-            fi
-
-            local text_message_prefix="[RADIO] "
-            local text_message_suffix=""
-            [[ -n "$video_id" ]] && text_message_suffix=" ($video_id)"
-            local truncated_title_length=$((127 - ${#text_message_prefix} - ${#text_message_suffix}))
-            local truncated_title="$(sed 's/^ \+//g; s/ \+$//g; s/ \+/ /g;' <<< "$clean_title")"
-            truncated_title="${truncated_title:0:$truncated_title_length}"
-
-            send_text_message "${text_message_prefix}${truncated_title}${text_message_suffix}"
-
-            # Clear votes
-            vote_list=()
-
-            touch "$voting_open_state_file"
-
-            paplay --device=virtual_speaker --client-name=radio "$audio_file" >/dev/null 2>&1 &
-            local paplay_pid=$!
-            echo "$paplay_pid" > "$paplay_pid_file"
-            wait "$paplay_pid"
-            > "$paplay_pid_file"
-
-            rm "$voting_open_state_file"
-        else
-            printf "\033[36m%-25s%s\033[0m\n" "File not found:" "$audio_file" >&2
+        local video_id=""
+        if [[ "$audio_file_stem" =~ $re_video_id ]]; then
+            video_id="${BASH_REMATCH[1]}"
         fi
-    done
+
+        local clean_title="$(sed -E "${replacements[@]}" <<< "$audio_file_stem")"
+
+        if (( RANDOM % 100 < interlude_chance )); then
+            play_sound "interlude"
+        fi
+
+        local text_message_prefix="[RADIO] "
+        local text_message_suffix=""
+        [[ -n "$video_id" ]] && text_message_suffix=" ($video_id)"
+        local truncated_title_length=$((127 - ${#text_message_prefix} - ${#text_message_suffix}))
+        local truncated_title="$(sed 's/^ \+//g; s/ \+$//g; s/ \+/ /g;' <<< "$clean_title")"
+        truncated_title="${truncated_title:0:$truncated_title_length}"
+
+        send_text_message "${text_message_prefix}${truncated_title}${text_message_suffix}"
+
+        # Clear votes
+        vote_list=()
+
+        touch "$voting_open_state_file"
+
+        paplay --device=virtual_speaker --client-name=radio "$audio_file" >/dev/null 2>&1 &
+        local paplay_pid=$!
+        echo "$paplay_pid" > "$paplay_pid_file"
+        wait "$paplay_pid"
+        > "$paplay_pid_file"
+
+        rm "$voting_open_state_file"
+    else
+        printf "\033[36m%-25s%s\033[0m\n" "File not found:" "$audio_file" >&2
+    fi
 }
 
 skip_current() {
@@ -397,7 +393,9 @@ skip_current() {
 
 start_download_queue() {
     while true; do
-        download_queue
+        while [[ -s "$download_queue_file" ]]; do
+            download_queue
+        done
 
         inotifywait -e modify "$download_queue_file" >/dev/null 2>&1
     done
@@ -416,7 +414,9 @@ start_queue() {
     ' SIGINT SIGTERM EXIT
 
     while true; do
-        play_queue
+        while [[ -s "$queue_file" ]]; do
+            play_queue
+        done
 
         printf "\033[36m%-25s%s\033[0m\n" "Queue:" "No more files in the queue" >&2
 
@@ -494,10 +494,10 @@ while IFS= read -r line; do
 
                 printf "\033[34m%-25s%-10s%s\033[0m\n" "Voted to skip:" "$(( required_vote_count - remaining_vote_count ))/$required_vote_count:" "$username" >&2
 
-                send_text_message "[RADIO] Remaining votes: ${remaining_vote_count}"
-
                 if (( remaining_vote_count > 0 )); then
                     play_sound "$remaining_vote_count" &
+
+                    send_text_message "[RADIO] Remaining votes: ${remaining_vote_count}"
                 # Skip the currently playing file if the required number of skip votes has been reached
                 else
                     printf "\033[36m%-25s%s\033[0m\n" "Queue:" "Skipping the file" >&2

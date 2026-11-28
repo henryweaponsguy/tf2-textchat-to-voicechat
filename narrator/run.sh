@@ -110,6 +110,7 @@ touch "$username_voices_file"
 runtime_options=(
     --new-session
     --die-with-parent
+    --clearenv
     --unshare-user
     --unshare-ipc
     --unshare-pid

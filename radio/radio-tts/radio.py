@@ -15,6 +15,8 @@ script_dir = Path(__file__).resolve().parent
 
 
 def exit_cleanup(signum, frame):
+    open(text_message_file, "w").close()
+
     for process in [announcer_process, radio_process]:
         if process and process.poll() is None:
             process.terminate()
@@ -49,6 +51,10 @@ announcements_level = 2
 # e.g. "con_logfile console.log". This will create a console.log file in the tf/ directory
 console_log = script_dir / "console.log"
 
+# Location of the file storing generated text chat messages.
+# This file should be in the same directory as TF2's autoexec.cfg
+text_message_file = script_dir / "message.cfg"
+
 # User blacklist:
 # Example: "John|pablo.gonzales.2007|Engineer Gaming"
 blacklisted_users = ""
@@ -72,15 +78,19 @@ queue_dir.mkdir(parents=True, exist_ok=True)
 for file in [queue_dir, download_queue_file, recently_played_file]:
     file.touch()
 
+open(text_message_file, "w").close()
+
 announcer_process = None
 radio_process = None
 queue_thread = None
 download_queue_thread = None
 voting_open = False
 vote_list = set()
+last_text_message_time = None
 
 re_line = re.compile(r"^(\*DEAD\*|\*SPEC\*)?(\(TEAM\))? ?(.+) :   *(.+)")
 re_command = re.compile(r"^(?i:(!queue|!skip)) *(.+)?")
+re_text_message_signal = re.compile(r"^\[ ?RADIO\]")
 re_blacklisted_users = re.compile(rf"{blacklisted_users or '$^'}")
 re_whitelisted_users = re.compile(rf"{whitelisted_users or '.*'}")
 re_blacklisted_words = re.compile(rf"{blacklisted_words or '$^'}", re.IGNORECASE)
@@ -93,7 +103,7 @@ replacements = [
     (re.compile(r"\([A-Za-z0-9_-]+\)$"), ""),
     (
         re.compile(
-            r"[\[\(]( *([48]k|hd|hq|music|official|remastered|audio|video)){1,7}[\]\)] *",
+            r"[\[\(]( *([48]k|hd|hq|music|official|remastered|audio|vide|lyrics)){1,7}[\]\)] *",
             re.IGNORECASE,
         ),
         "",
@@ -104,6 +114,24 @@ replacements_tts = [
     (re.compile(r"[-_]"), ","),
     (re.compile(r"[^A-Za-z0-9\s'-_,\.]"), ""),
 ]
+
+
+def send_text_message(text):
+    global last_text_message_time
+
+    text_message = " ".join(text.split())[:127]
+
+    with open(text_message_file, "w") as file:
+        file.write(f'say "{text_message}"\n')
+
+    last_text_message_time = time.time()
+
+
+def clear_text_message():
+    global last_text_message_time
+
+    open(text_message_file, "w").close()
+    last_text_message_time = None
 
 
 def speak_text(text):
@@ -217,7 +245,9 @@ def download_file(video_id, username):
                 "--no-playlist",
                 "--quiet",
                 video_id,
-            ]
+            ],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
         )
 
         # Check if the file has been downloaded successfully
@@ -391,102 +421,111 @@ def download_file(video_id, username):
 
 
 def download_queue():
-    while download_queue_file.exists() and download_queue_file.stat().st_size > 0:
-        with open(download_queue_file, "r+") as file:
-            video_id, username = file.readline().rstrip("\n").split("\t")
+    with open(download_queue_file, "r+") as file:
+        video_id, username = file.readline().rstrip("\n").split("\t")
 
-            rest = file.read()
-            file.seek(0)
-            file.write(rest)
-            file.truncate()
+        # Remove the current file from the download queue file
+        rest = file.read()
+        file.seek(0)
+        file.write(rest)
+        file.truncate()
 
-        audio_file = download_file(video_id, username)
+    audio_file = download_file(video_id, username)
 
-        # Check if the file is queued already
-        queued_files = queue_file.read_text().splitlines()
-        recently_played_files = recently_played_file.read_text().splitlines()
+    # Check if the file is queued already
+    queued_files = queue_file.read_text().splitlines()
+    recently_played_files = recently_played_file.read_text().splitlines()
 
-        # Check if the file has been downloaded
-        if not audio_file:
-            print(f"\033[32m{'Failed to download:':<25}{video_id}\033[0m")
-        elif str(audio_file) in queued_files:
-            print(f"\033[32m{'Already in the queue:':<25}{audio_file.stem}\033[0m")
-        # Check if the file has been recently played
-        elif str(audio_file) in recently_played_files:
-            print(f"\033[32m{'File recently played:':<25}{audio_file.stem}\033[0m")
-        else:
-            # Queue the file
-            with open(queue_file, "a") as file:
-                file.write(f"{audio_file}\n")
-            print(f"\033[32m{'Queued:':<25}{audio_file.stem}\033[0m")
+    # Check if the file has been downloaded
+    if not audio_file:
+        print(f"\033[32m{'Failed to download:':<25}{video_id}\033[0m")
+    elif str(audio_file) in queued_files:
+        print(f"\033[32m{'Already in the queue:':<25}{audio_file.stem}\033[0m")
+    # Check if the file has been recently played
+    elif str(audio_file) in recently_played_files:
+        print(f"\033[32m{'File recently played:':<25}{audio_file.stem}\033[0m")
+    else:
+        # Queue the file
+        with open(queue_file, "a") as file:
+            file.write(f"{audio_file}\n")
+        print(f"\033[32m{'Queued:':<25}{audio_file.stem}\033[0m")
 
-            # Add the file to the recently played files list
-            recently_played_files.append(str(audio_file))
+        # Add the file to the recently played files list
+        recently_played_files.append(str(audio_file))
 
-            if recently_played_length == 0:
-                recently_played_files = []
-            elif recently_played_length > 0:
-                recently_played_files = recently_played_files[-recently_played_length:]
+        if recently_played_length == 0:
+            recently_played_files = []
+        elif recently_played_length > 0:
+            recently_played_files = recently_played_files[-recently_played_length:]
 
-            recently_played_file.write_text(
-                "\n".join(str(path) for path in recently_played_files) + "\n"
-            )
+        recently_played_file.write_text(
+            "\n".join(str(path) for path in recently_played_files) + "\n"
+        )
 
 
 def play_queue():
     global radio_process
     global voting_open
 
-    while queue_file.exists() and queue_file.stat().st_size > 0:
-        with open(queue_file, "r+") as file:
-            audio_file = Path(file.readline().rstrip("\n"))
+    with open(queue_file, "r+") as file:
+        audio_file = Path(file.readline().rstrip("\n"))
 
-            rest = file.read()
-            file.seek(0)
-            file.write(rest)
-            file.truncate()
+        # Remove the current file from the queue file
+        rest = file.read()
+        file.seek(0)
+        file.write(rest)
+        file.truncate()
 
-        if audio_file.exists():
-            print(f"\033[33m{'Now playing:':<25}{audio_file.stem}\033[0m")
+    if audio_file.is_file():
+        print(f"\033[33m{'Now playing:':<25}{audio_file.stem}\033[0m")
 
-            clean_title = audio_file.stem
+        clean_title = audio_file.stem
 
-            video_id_match = re_video_id.search(clean_title)
-            video_id = video_id_match.group(1) if video_id_match else None
+        video_id_match = re_video_id.search(clean_title)
+        video_id = video_id_match.group(1) if video_id_match else None
 
-            for pattern, replacement in replacements:
-                clean_title = pattern.sub(replacement, clean_title)
+        for pattern, replacement in replacements:
+            clean_title = pattern.sub(replacement, clean_title)
 
-            if announcements_level >= 1:
-                announcement_title = clean_title
-                for pattern, replacement in replacements_tts:
-                    announcement_title = pattern.sub(replacement, announcement_title)
+        if announcements_level >= 1:
+            announcement_title = clean_title
+            for pattern, replacement in replacements_tts:
+                announcement_title = pattern.sub(replacement, announcement_title)
 
-                speak_text(f"Now playing: {announcement_title}.")
+            speak_text(f"Now playing: {announcement_title}.")
 
-            # Clear votes
-            vote_list.clear()
+        text_message_prefix = "[RADIO] "
+        text_message_suffix = f" ({video_id})" if video_id else ""
+        truncated_title_length = (
+            127 - len(text_message_prefix) - len(text_message_suffix)
+        )
+        truncated_title = " ".join(clean_title.split())[:truncated_title_length]
 
-            # Play the file
-            voting_open = True
+        send_text_message(f"{text_message_prefix}{truncated_title}{text_message_suffix}")
 
-            radio_process = subprocess.Popen(
-                [
-                    "paplay",
-                    "--device=virtual_speaker",
-                    "--client-name=radio",
-                    str(audio_file),
-                ],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-            )
-            radio_process.wait()
+        # Clear votes
+        vote_list.clear()
 
-            voting_open = False
+        # Play the file
+        voting_open = True
 
-            radio_process = None
-        else:
-            print(f"\033[36m{'File not found:':<25}{audio_file}\033[0m")
+        radio_process = subprocess.Popen(
+            [
+                "paplay",
+                "--device=virtual_speaker",
+                "--client-name=radio",
+                str(audio_file),
+            ],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        radio_process.wait()
+
+        voting_open = False
+
+        radio_process = None
+    else:
+        print(f"\033[36m{'File not found:':<25}{audio_file}\033[0m")
 
 
 def skip_current():
@@ -501,7 +540,8 @@ def start_download_queue():
     last_mtime = download_queue_file.stat().st_mtime
 
     while True:
-        download_queue()
+        while download_queue_file.exists() and download_queue_file.stat().st_size > 0:
+            download_queue()
 
         while True:
             time.sleep(0.1)
@@ -515,7 +555,8 @@ def start_queue():
     last_mtime = queue_file.stat().st_mtime
 
     while True:
-        play_queue()
+        while queue_file.exists() and queue_file.stat().st_size > 0:
+            play_queue()
 
         print(f"\033[36m{'Queue:':<25}{'No more files in the queue'}\033[0m")
 
@@ -573,6 +614,13 @@ with open(console_log, "r", encoding="utf-8", errors="ignore") as log:
         if not re_whitelisted_users.search(username):
             continue
 
+        # Clear the old text message
+        if re_text_message_signal.search(message) or (
+            last_text_message_time and (time.time() - last_text_message_time > 5)
+        ):
+            clear_text_message()
+            continue
+
         # Remove messages with blacklisted words
         if re_blacklisted_words.search(message):
             continue
@@ -585,7 +633,6 @@ with open(console_log, "r", encoding="utf-8", errors="ignore") as log:
         # Extract the command and its argument
         command_name = matched_command.group(1).lower()
         command_text = matched_command.group(2)
-        matched_vote = re_vote.match(command_name)
 
         if command_name == "!queue" and command_text:
             # Check if the video ID is valid
@@ -611,31 +658,35 @@ with open(console_log, "r", encoding="utf-8", errors="ignore") as log:
                     f"{username}\033[0m"
                 )
 
-                if announcements_level == 2:
-                    if remaining_vote_count > 1:
+                if remaining_vote_count > 1:
+                    if announcements_level == 2:
                         Thread(
                             target=speak_text,
                             args=(f"{remaining_vote_count} votes remaining.",),
                             daemon=True,
                         ).start()
-                    elif remaining_vote_count == 1:
+
+                    send_text_message(f"[RADIO] Remaining votes: {remaining_vote_count}")
+                elif remaining_vote_count == 1:
+                    if announcements_level == 2:
                         Thread(
                             target=speak_text,
                             args=("1 vote remaining.",),
                             daemon=True,
                         ).start()
-                    # Skip the currently playing file if the required number of skip votes has been reached
-                    else:
+
+                    send_text_message(f"[RADIO] Remaining votes: {remaining_vote_count}")
+                # Skip the currently playing file if the required number of skip votes has been reached
+                else:
+                    print(f"\033[36m{'Queue:':<25}{'Skipping the file'}\033[0m")
+
+                    if announcements_level == 2:
                         Thread(
                             target=speak_text,
                             args=("Skipping the file.",),
                             daemon=True,
                         ).start()
 
-                        print(f"\033[36m{'Queue:':<25}{'Skipping the file'}\033[0m")
-
-                        skip_current()
-                elif remaining_vote_count == 0:
-                    print(f"\033[36m{'Queue:':<25}{'Skipping the file'}\033[0m")
+                    clear_text_message()
 
                     skip_current()

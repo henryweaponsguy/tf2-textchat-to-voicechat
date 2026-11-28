@@ -108,6 +108,7 @@ mkdir -p "${script_dir}/queue"
 runtime_options=(
     --new-session
     --die-with-parent
+    --clearenv
     --unshare-user
     --unshare-ipc
     --unshare-pid
