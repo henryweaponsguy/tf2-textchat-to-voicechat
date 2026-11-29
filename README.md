@@ -56,9 +56,9 @@ Text chat/voice chat scripts for TF2 available in Python and Bash. Run the scrip
 
 [^3]: Uses a speech recognition engine, [Vosk](https://alphacephei.com/vosk); requires downloading a speech recognition model before running
 
-[^4]: Requires setting up [text chat logging](#toggleable-text-chat-logging)
+[^4]: Requires setting up [automatic text chat messages](#toggleable-automatic-text-chat-messages) for announcements
 
-[^5]: The TTS versions use TTS instead of text messages for announcements[^2]
+[^5]: The TTS versions use TTS instead of text chat messages for announcements[^2]
 
 [^6]: The FFmpeg versions require audio files to have the same parameters (channel count, codec, sample rate), otherwise the output audio will come out corrupted
 
@@ -88,7 +88,7 @@ Stop the container: `docker compose down`
 
 Rebuild a container to update dependencies: `export UID=$(id -u); docker compose build`
 
-### Toggleable text chat logging
+### Toggleable automatic text chat messages
 
 Create a `message.cfg` file next to TF2's `autoexec.cfg` file and add this to TF2's `autoexec.cfg`:
 
