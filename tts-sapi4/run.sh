@@ -202,7 +202,7 @@ runtime_options=(
     --setenv WINEPREFIX "${appdata_dir_sandboxed}/wine"
 )
 
-exec bwrap "${runtime_options[@]}" "/bin/bash" -c '
+exec bwrap "${runtime_options[@]}" "/usr/bin/bash" -c '
     appdata_dir="$1"
     export PATH="${appdata_dir}:$PATH"
 

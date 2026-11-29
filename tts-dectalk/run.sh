@@ -135,7 +135,7 @@ runtime_options=(
     --setenv PULSE_SERVER "unix:/run/user/${UID}/pulse/native"
 )
 
-exec bwrap "${runtime_options[@]}" "/bin/bash" -c '
+exec bwrap "${runtime_options[@]}" "/usr/bin/bash" -c '
     dectalk_dir="$1"
     export PATH="$dectalk_dir:$PATH"
 

@@ -209,7 +209,7 @@ runtime_options=(
     --setenv ARGOS_CHUNK_TYPE "MINISBD"
 )
 
-exec bwrap "${runtime_options[@]}" "/bin/bash" -c '
+exec bwrap "${runtime_options[@]}" "/usr/bin/bash" -c '
     venv="$1"
     venv_tts="$2"
     source "$venv/bin/activate"

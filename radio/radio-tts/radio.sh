@@ -339,7 +339,7 @@ play_queue() {
         printf "\033[33m%-25s%s\033[0m\n" "Now playing:" "$audio_file_stem" >&2
 
         if (( announcements_level >= 1 )); then
-            clean_title="$(
+            local clean_title="$(
                 sed -E "${replacements[@]}" <<< "$audio_file_stem" |
                 LC_ALL=C tr -cd '[:alnum:][:space:][:punct:]'
             )"
