@@ -147,7 +147,7 @@ runtime_options=(
     --setenv PULSE_SERVER "unix:/run/user/${UID}/pulse/native"
 )
 
-exec bwrap "${runtime_options[@]}" "/bin/bash" -c '
+exec bwrap "${runtime_options[@]}" "/usr/bin/bash" -c '
     venv="$1"
     source "$venv/bin/activate"
 
