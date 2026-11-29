@@ -6,8 +6,6 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 
 exit_cleanup() {
-    > "$text_message_file"
-
     if [[ -e "$voting_open_state_file" ]]; then
         rm "$voting_open_state_file"
     fi
@@ -48,10 +46,6 @@ announcements_level=2
 # e.g. "con_logfile console.log". This will create a console.log file in the tf/ directory
 console_log="${script_dir}/console.log"
 
-# Location of the file storing generated text chat messages.
-# This file should be in the same directory as TF2's autoexec.cfg
-text_message_file="${script_dir}/message.cfg"
-
 # User blacklist:
 # Example: "John|pablo\.gonzales\.2007|Engineer Gaming"
 blacklisted_users=""
@@ -81,14 +75,10 @@ for file in "$queue_file" "$download_queue_file" "$recently_played_file"; do
     touch "$file"
 done
 
-> "$text_message_file"
-
 declare -A vote_list
-last_text_message_time=""
 
 re_line="^(\*DEAD\*|\*SPEC\*)?(\(TEAM\))? ?(.+) :   *(.*)"
 re_command=("^(![qQ][uU][eE][uU][eE]|![sS][kK][iI][pP]) *(.+)?")
-re_text_message_signal=("^\[ ?RADIO\]")
 re_blacklisted_users="${blacklisted_users:-$^}"
 re_whitelisted_users="${whitelisted_users:-.*}"
 re_blacklisted_words="${blacklisted_words:-$^}"
@@ -98,22 +88,9 @@ re_video_id="\(([A-Za-z0-9_-]+)\)$"
 replacements=(
     -e "s/\([A-Za-z0-9_-]+\)$//g"
     -e "s/[[\(]( *([48]k|hd|hq|music|official|remastered|audio|video|lyrics)){1,7}[]\)] *//gI"
+    -e "s/[-_]/,/g"
 )
 
-
-send_text_message() {
-    local text_message="$(sed 's/^ \+//g; s/ \+$//g; s/ \+/ /g;' <<< "$1")"
-    text_message="${text_message:0:127}"
-
-    printf "%s\n" "say \"${text_message}\"" > "$text_message_file"
-
-    last_text_message_time="$(date +%s)"
-}
-
-clear_text_message() {
-    > "$text_message_file"
-    last_text_message_time=""
-}
 
 speak_text() {
     local text="$1"
@@ -361,30 +338,14 @@ play_queue() {
     if [[ -f "$audio_file" ]]; then
         printf "\033[33m%-25s%s\033[0m\n" "Now playing:" "$audio_file_stem" >&2
 
-        local video_id=""
-        if [[ "$audio_file_stem" =~ $re_video_id ]]; then
-            video_id="${BASH_REMATCH[1]}"
-        fi
-
-        local clean_title="$(sed -E "${replacements[@]}" <<< "$audio_file_stem")"
-
         if (( announcements_level >= 1 )); then
-            local announcement_title="$(
-                sed -Ee "s/[-_]/,/g" <<< "$clean_title" |
+            clean_title="$(
+                sed -E "${replacements[@]}" <<< "$audio_file_stem" |
                 LC_ALL=C tr -cd '[:alnum:][:space:][:punct:]'
             )"
 
-            speak_text "Now playing: $announcement_title."
+            speak_text "Now playing: $clean_title."
         fi
-
-        local text_message_prefix="[RADIO] "
-        local text_message_suffix=""
-        [[ -n "$video_id" ]] && text_message_suffix=" ($video_id)"
-        local truncated_title_length=$((127 - ${#text_message_prefix} - ${#text_message_suffix}))
-        local truncated_title="$(sed 's/^ \+//g; s/ \+$//g; s/ \+/ /g;' <<< "$clean_title")"
-        truncated_title="${truncated_title:0:$truncated_title_length}"
-
-        send_text_message "${text_message_prefix}${truncated_title}${text_message_suffix}"
 
         # Clear votes
         vote_list=()
@@ -473,14 +434,6 @@ while IFS= read -r line; do
         continue
     fi
 
-    # Clear the old text message
-    if [[ "$message" =~ $re_text_message_signal ]] || (
-        [[ -n "$last_text_message_time" ]] && (( $(date +%s) - last_text_message_time > 5 ))
-    ); then
-        clear_text_message
-        continue
-    fi
-
     # Remove messages with blacklisted words
     shopt -s nocasematch
     if [[ "$line" =~ $re_blacklisted_words ]]; then
@@ -517,14 +470,10 @@ while IFS= read -r line; do
                     if (( announcements_level == 2  )); then
                         (speak_text "${remaining_vote_count} votes remaining.") &
                     fi
-
-                    send_text_message "[RADIO] Remaining votes: ${remaining_vote_count}"
                 elif (( remaining_vote_count == 1 )); then
                     if (( announcements_level == 2  )); then
                         (speak_text "1 vote remaining.") &
                     fi
-
-                    send_text_message "[RADIO] Remaining votes: ${remaining_vote_count}"
                 # Skip the currently playing file if the required number of skip votes has been reached
                 else
                     printf "\033[36m%-25s%s\033[0m\n" "Queue:" "Skipping the file" >&2
@@ -532,8 +481,6 @@ while IFS= read -r line; do
                     if (( announcements_level == 2  )); then
                         (speak_text "Skipping the file.") &
                     fi
-
-                    clear_text_message
 
                     skip_current
                 fi

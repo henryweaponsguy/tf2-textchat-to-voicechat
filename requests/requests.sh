@@ -60,7 +60,7 @@ while IFS= read -r line; do
     if [[ "$message" =~ $re_url ]]; then
         video_id="${BASH_REMATCH[4]}"
 
-        metadata=$(
+        yt_dlp_output="$(
             yt-dlp \
                 --js-runtimes "deno" \
                 --add-headers "User-Agent:Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36" \
@@ -68,12 +68,12 @@ while IFS= read -r line; do
                 --skip-download \
                 --no-warnings \
                 -o "%(title)s" \
-                --print "%(filename)s--SEP--%(channel)s" \
-                -- "$video_id"
-        )
+                --print-json \
+                -- "$video_id" 2>&1
+        )"
 
-        title="${metadata%%--SEP--*}"
-        channel="${metadata#*--SEP--}"
+        title="$(jq -r '.filename' <<< "$yt_dlp_output")"
+        channel="$(jq -r '.channel' <<< "$yt_dlp_output")"
     fi
 
     printf "%s\t%s\t%s\t%s\n" "$username" "$message" "$title" "$channel"

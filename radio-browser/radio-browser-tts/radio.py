@@ -17,8 +17,6 @@ script_dir = Path(__file__).resolve().parent
 
 
 def exit_cleanup(signum, frame):
-    open(text_message_file, "w").close()
-
     for process in [announcer_process]:
         if process and process.poll() is None:
             process.terminate()
@@ -53,10 +51,6 @@ announcements_level = 2
 # e.g. "con_logfile console.log". This will create a console.log file in the tf/ directory
 console_log = script_dir / "console.log"
 
-# Location of the file storing generated text chat messages.
-# This file should be in the same directory as TF2's autoexec.cfg
-text_message_file = script_dir / "message.cfg"
-
 # User blacklist:
 # Example: "John|pablo.gonzales.2007|Engineer Gaming"
 blacklisted_users = ""
@@ -78,8 +72,6 @@ queue_dir.mkdir(parents=True, exist_ok=True)
 for file in [queue_file, recently_played_file]:
     file.touch()
 
-open(text_message_file, "w").close()
-
 piper_server = "http://127.0.0.1:5000/synthesize"
 webserver_port = 8000
 radio_lock = Lock()
@@ -89,11 +81,9 @@ queue_thread = None
 current_video = None
 voting_open = False
 vote_list = set()
-last_text_message_time = None
 
 re_line = re.compile(r"^(\*DEAD\*|\*SPEC\*)?(\(TEAM\))? ?(.+) :   *(.+)")
 re_command = re.compile(r"^(?i:(!queue|!skip)) *(.+)?")
-re_text_message_signal = re.compile(r"^\[ ?RADIO\]")
 re_blacklisted_users = re.compile(rf"{blacklisted_users or '$^'}")
 re_whitelisted_users = re.compile(rf"{whitelisted_users or '.*'}")
 re_blacklisted_words = re.compile(rf"{blacklisted_words or '$^'}", re.IGNORECASE)
@@ -110,9 +100,6 @@ replacements = [
         ),
         "",
     ),
-]
-
-replacements_tts = [
     (re.compile(r"[-_]"), ","),
     (re.compile(r"[^A-Za-z0-9\s'-_,\.]"), ""),
 ]
@@ -182,24 +169,6 @@ class RequestHandler(http.server.SimpleHTTPRequestHandler):
     # Hide access logs
     def log_message(self, format, *args):
         pass
-
-
-def send_text_message(text):
-    global last_text_message_time
-
-    text_message = " ".join(text.split())[:127]
-
-    with open(text_message_file, "w") as file:
-        file.write(f'say "{text_message}"\n')
-
-    last_text_message_time = time.time()
-
-
-def clear_text_message():
-    global last_text_message_time
-
-    open(text_message_file, "w").close()
-    last_text_message_time = None
 
 
 def speak_text(text):
@@ -289,6 +258,7 @@ def add_to_queue(video_id):
                     "-o",
                     "%(title)s",
                     "--print-json",
+                    "--",
                     video_id,
                 ],
                 capture_output=True,
@@ -390,23 +360,12 @@ def play_next():
 
     print(f"\033[33m{'Now playing:':<25}{title}\033[0m")
 
-    clean_title = title
-    for pattern, replacement in replacements:
-        clean_title = pattern.sub(replacement, clean_title)
-
     if announcements_level >= 1:
-        announcement_title = clean_title
-        for pattern, replacement in replacements_tts:
-            announcement_title = pattern.sub(replacement, announcement_title)
+        clean_title = title
+        for pattern, replacement in replacements:
+            clean_title = pattern.sub(replacement, clean_title)
 
-        speak_text(f"Now playing: {announcement_title}.")
-
-    text_message_prefix = "[RADIO] "
-    text_message_suffix = f" ({video_id})"
-    truncated_title_length = 127 - len(text_message_prefix) - len(text_message_suffix)
-    truncated_title = " ".join(clean_title.split())[:truncated_title_length]
-
-    send_text_message(f"{text_message_prefix}{truncated_title}{text_message_suffix}")
+        speak_text(f"Now playing: {clean_title}.")
 
     with radio_lock:
         # Clear votes
@@ -498,13 +457,6 @@ with open(console_log, "r", encoding="utf-8", errors="ignore") as log:
         if not re_whitelisted_users.search(username):
             continue
 
-        # Clear the old text message
-        if re_text_message_signal.search(message) or (
-            last_text_message_time and (time.time() - last_text_message_time > 5)
-        ):
-            clear_text_message()
-            continue
-
         # Remove messages with blacklisted words
         if re_blacklisted_words.search(message):
             continue
@@ -552,8 +504,6 @@ with open(console_log, "r", encoding="utf-8", errors="ignore") as log:
                             args=(f"{remaining_vote_count} votes remaining.",),
                             daemon=True,
                         ).start()
-
-                    send_text_message(f"[RADIO] Remaining votes: {remaining_vote_count}")
                 elif remaining_vote_count == 1:
                     if announcements_level == 2:
                         Thread(
@@ -561,8 +511,6 @@ with open(console_log, "r", encoding="utf-8", errors="ignore") as log:
                             args=("1 vote remaining.",),
                             daemon=True,
                         ).start()
-
-                    send_text_message(f"[RADIO] Remaining votes: {remaining_vote_count}")
                 # Skip the currently playing file if the required number of skip votes has been reached
                 else:
                     print(f"\033[36m{'Queue:':<25}{'Skipping the file'}\033[0m")
@@ -573,7 +521,5 @@ with open(console_log, "r", encoding="utf-8", errors="ignore") as log:
                             args=("Skipping the file.",),
                             daemon=True,
                         ).start()
-
-                    clear_text_message()
 
                     skip_current()

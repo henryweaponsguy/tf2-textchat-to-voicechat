@@ -18,9 +18,9 @@ Text chat/voice chat scripts for TF2 available in Python and Bash. Run the scrip
 
 `poll` - allows creating simple 'yes/no' polls[^1] [^4] [^5]
 
-`radio` - allows queuing YouTube videos to be downloaded and played next. Allows voting to skip the currently playing video (uses [yt-dlp](https://github.com/yt-dlp/yt-dlp) for downloading videos and [FFmpeg](https://ffmpeg.org) for audio normalization)[^1] [^4]
+`radio` - allows queuing YouTube videos to be downloaded and played next. Allows voting to skip the currently playing video (uses [yt-dlp](https://github.com/yt-dlp/yt-dlp) for downloading videos and [FFmpeg](https://ffmpeg.org) for audio normalization)[^1] [^4] [^5]
 
-`radio-browser` - `radio` modified to play videos directly in a web browser instead of downloading them (dedicated software for audio normalization is recommended, e.g. [master_me](https://github.com/trummerschlunk/master_me) or [LSP Autogain](https://lsp-plug.in/?page=manuals&section=autogain_stereo); config files for [Carla](https://kx.studio/Applications:Carla) are provided)[^1] [^4]
+`radio-browser` - `radio` modified to play videos directly in a web browser instead of downloading them (dedicated software for audio normalization is recommended, e.g. [master_me](https://github.com/trummerschlunk/master_me) or [LSP Autogain](https://lsp-plug.in/?page=manuals&section=autogain_stereo); config files for [Carla](https://kx.studio/Applications:Carla) are provided)[^1] [^4] [^5]
 
 `requests` - logs requests to console for easier tracking (e.g. for music requests). Converts YouTube URLs to titles automatically
 

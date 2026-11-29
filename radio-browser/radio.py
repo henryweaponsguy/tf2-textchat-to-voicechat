@@ -254,6 +254,7 @@ def add_to_queue(video_id):
                     "-o",
                     "%(title)s",
                     "--print-json",
+                    "--",
                     video_id,
                 ],
                 capture_output=True,

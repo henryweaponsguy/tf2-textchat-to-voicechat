@@ -98,6 +98,7 @@ with open(console_log, "r", encoding="utf-8", errors="ignore") as log:
                     "-o",
                     "%(title)s",
                     "--print-json",
+                    "--",
                     video_id,
                 ],
                 capture_output=True,
