@@ -22,8 +22,8 @@ if (( ${#missing_dependencies[@]} )); then
     exit 1
 fi
 
-dectalk_dir="${script_dir}/.appdata"
-dectalk_dir_sandboxed="/app/.appdata"
+appdata_dir="$script_dir/.appdata"
+appdata_dir_sandboxed="/app/.appdata"
 
 if [[ "${1:-}" == "install" ]]; then
     setup_dependencies=(
@@ -51,7 +51,7 @@ if [[ "${1:-}" == "install" ]]; then
 
     printf "%s\n" "Installing DECtalk..."
 
-    mkdir -p "$dectalk_dir"
+    mkdir -p "$appdata_dir"
 
     setup_options=(
         --new-session
@@ -74,28 +74,28 @@ if [[ "${1:-}" == "install" ]]; then
         --dir /app
         --chdir /app
 
-        --bind "$dectalk_dir" "$dectalk_dir_sandboxed"
+        --bind "$appdata_dir" "$appdata_dir_sandboxed"
     )
 
     bwrap "${setup_options[@]}" "/bin/bash" -c '
-        dectalk_dir="$1"
+        appdata_dir="$1"
 
         cd /tmp
         git clone --depth 1 https://github.com/dectalk/dectalk.git
         cd /tmp/dectalk/src
 
         autoreconf -i && \
-            ./configure --prefix="$dectalk_dir" && \
+            ./configure --prefix="$appdata_dir" && \
             make -j && \
             make install
-    ' _ "$dectalk_dir_sandboxed"
+    ' _ "$appdata_dir_sandboxed"
 
     printf "%s\n" "DECtalk installed!"
 
     exit
 fi
 
-if ! command -v "say" >/dev/null 2>&1 && [[ ! -x "$dectalk_dir/say" ]]; then
+if ! command -v "say" >/dev/null 2>&1 && [[ ! -x "$appdata_dir/say" ]]; then
     printf "%s\n" "ERROR: DECtalk is missing!"
     printf "%s\n" "To install DECtalk run: ${0} install"
 
@@ -126,18 +126,18 @@ runtime_options=(
     --dir /app
     --chdir /app
 
-    --ro-bind "/run/user/${UID}/pulse/native" "/run/user/${UID}/pulse/native"
-    --ro-bind "$dectalk_dir" "$dectalk_dir_sandboxed"
-    --ro-bind "${HOME}/.steam/steam/steamapps/common/Team Fortress 2/tf/console.log" "/app/console.log"
-    --ro-bind "${script_dir}/text_to_speech.py" "/app/text_to_speech.py"
-    --ro-bind "${script_dir}/get_dectalk_voice.py" "/app/get_dectalk_voice.py"
+    --ro-bind "/run/user/$UID/pulse/native" "/run/user/$UID/pulse/native"
+    --ro-bind "$appdata_dir" "$appdata_dir_sandboxed"
+    --ro-bind "$HOME/.steam/steam/steamapps/common/Team Fortress 2/tf/console.log" "/app/console.log"
+    --ro-bind "$script_dir/text_to_speech.py" "/app/text_to_speech.py"
+    --ro-bind "$script_dir/get_dectalk_voice.py" "/app/get_dectalk_voice.py"
 
-    --setenv PULSE_SERVER "unix:/run/user/${UID}/pulse/native"
+    --setenv PULSE_SERVER "unix:/run/user/$UID/pulse/native"
 )
 
 exec bwrap "${runtime_options[@]}" "/usr/bin/bash" -c '
-    dectalk_dir="$1"
-    export PATH="$dectalk_dir:$PATH"
+    appdata_dir="$1"
+    export PATH="$appdata_dir:$PATH"
 
     "/app/text_to_speech.py"
-' _ "$dectalk_dir_sandboxed"
+' _ "$appdata_dir_sandboxed"

@@ -30,10 +30,10 @@ if (( ${#missing_dependencies[@]} )); then
     exit 1
 fi
 
-appdata_dir="${script_dir}/.appdata"
+appdata_dir="$script_dir/.appdata"
 appdata_dir_sandboxed="/app/.appdata"
-venv="${appdata_dir}/venv"
-venv_sandboxed="${appdata_dir_sandboxed}/venv"
+venv="$appdata_dir/venv"
+venv_sandboxed="$appdata_dir_sandboxed/venv"
 
 setup_options=(
     --new-session
@@ -56,7 +56,7 @@ setup_options=(
     --dir /app
     --chdir /app
 
-    --bind "${HOME}/.cache/pip" "/pip-cache"
+    --bind "$HOME/.cache/pip" "/pip-cache"
     --bind "$venv" "$venv_sandboxed"
 
     --setenv PIP_CACHE_DIR "/pip-cache"
@@ -101,8 +101,8 @@ tts_dependencies=(
     "piper-tts[http]"
 )
 
-venv_tts="${venv}-tts"
-venv_tts_sandboxed="${venv_sandboxed}-tts"
+venv_tts="$venv-tts"
+venv_tts_sandboxed="$venv_sandboxed-tts"
 
 setup_options=(
     --new-session
@@ -125,7 +125,7 @@ setup_options=(
     --dir /app
     --chdir /app
 
-    --bind "${HOME}/.cache/pip" "/pip-cache"
+    --bind "$HOME/.cache/pip" "/pip-cache"
     --bind "$venv_tts" "$venv_tts_sandboxed"
 
     --setenv PIP_CACHE_DIR "/pip-cache"
@@ -168,8 +168,8 @@ if [[ "${1:-}" == "update" ]]; then
 fi
 
 
-mkdir -p "${script_dir}/models-translator"
-mkdir -p "${script_dir}/models-tts"
+mkdir -p "$script_dir/models-translator"
+mkdir -p "$script_dir/models-tts"
 
 runtime_options=(
     --new-session
@@ -195,16 +195,16 @@ runtime_options=(
     --dir /app
     --chdir /app
 
-    --ro-bind "/run/user/${UID}/pulse/native" "/run/user/${UID}/pulse/native"
+    --ro-bind "/run/user/$UID/pulse/native" "/run/user/$UID/pulse/native"
     --ro-bind "$appdata_dir" "$appdata_dir_sandboxed"
-    --ro-bind "${HOME}/.steam/steam/steamapps/common/Team Fortress 2/tf/console.log" "/app/console.log"
-    --ro-bind "${script_dir}/translator.py" "/app/translator.py"
-    --ro-bind "${script_dir}/get_piper_voice.py" "/app/get_piper_voice.py"
-    --ro-bind "${script_dir}/get_translation.py" "/app/get_translation.py"
-    --bind "${script_dir}/models-translator" "/root/.local/share/argos-translate"
-    --ro-bind "${script_dir}/models-tts" "/app/models-tts"
+    --ro-bind "$HOME/.steam/steam/steamapps/common/Team Fortress 2/tf/console.log" "/app/console.log"
+    --ro-bind "$script_dir/translator.py" "/app/translator.py"
+    --ro-bind "$script_dir/get_piper_voice.py" "/app/get_piper_voice.py"
+    --ro-bind "$script_dir/get_translation.py" "/app/get_translation.py"
+    --bind "$script_dir/models-translator" "/root/.local/share/argos-translate"
+    --ro-bind "$script_dir/models-tts" "/app/models-tts"
 
-    --setenv PULSE_SERVER "unix:/run/user/${UID}/pulse/native"
+    --setenv PULSE_SERVER "unix:/run/user/$UID/pulse/native"
     --setenv HOME "/root"
     --setenv ARGOS_CHUNK_TYPE "MINISBD"
 )

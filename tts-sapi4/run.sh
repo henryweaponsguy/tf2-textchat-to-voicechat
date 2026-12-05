@@ -22,7 +22,7 @@ if (( ${#missing_dependencies[@]} )); then
     exit 1
 fi
 
-appdata_dir="${script_dir}/.appdata"
+appdata_dir="$script_dir/.appdata"
 appdata_dir_sandboxed="/app/.appdata"
 
 if [[ "${1:-}" == "install" ]]; then
@@ -65,9 +65,9 @@ if [[ "${1:-}" == "install" ]]; then
 
     mkdir -p "$appdata_dir"
 
-    if [[ ! -f "${script_dir}/SAPI4/sapi4.exe" ]] || [[ ! -f "${appdata_dir}/SAPI4/sapi4.exe" ]]; then
+    if [[ ! -f "$script_dir/SAPI4/sapi4.exe" ]] || [[ ! -f "$appdata_dir/SAPI4/sapi4.exe" ]]; then
         printf "%s\n" "ERROR: SAPI4 is missing!"
-        printf "%s\n" "$(cat << EOF
+        printf "%s\n" "$(cat << 'EOF'
 SAPI4 needs to be compiled according to https://github.com/TETYYS/SAPI4
 Afterwards, place the generated files in the 'SAPI4/' directory
 (only 'public/', 'libcrypto-1_1.dll', 'libssl-1_1.dll', 'sapi4.dll',
@@ -78,12 +78,12 @@ EOF
         exit 1
     fi
 
-    if [[ -d "${script_dir}/SAPI4" ]]; then
-        cp -r "${script_dir}/SAPI4" "${appdata_dir}/SAPI4"
+    if [[ -d "$script_dir/SAPI4" ]]; then
+        cp -r "$script_dir/SAPI4" "$appdata_dir/SAPI4"
     fi
 
-    if [[ ! -f "${script_dir}/installers/spchapi.exe" ]] || [[ ! -f "${script_dir}/installers/tv_enua.exe" ]]; then
-        printf "%s\n" "$(cat << EOF
+    if [[ ! -f "$script_dir/installers/spchapi.exe" ]] || [[ ! -f "$script_dir/installers/tv_enua.exe" ]]; then
+        printf "%s\n" "$(cat << 'EOF'
 Place the 'spchapi.exe' and 'tv_enua.exe' files in the 'installers/' directory
 The files can be found in https://github.com/TETYYS/SAPI4
 These installers will install the Lernout & Hauspie TruVoice voices
@@ -93,8 +93,8 @@ EOF
         exit 1
     fi
 
-    if [[ ! -f "${script_dir}/installers/msttsl.exe" ]]; then
-        printf "%s\n" "$(cat << EOF
+    if [[ ! -f "$script_dir/installers/msttsl.exe" ]]; then
+        printf "%s\n" "$(cat << 'EOF'
 'msttsl.exe' file not found. For the Microsoft Mary, Mike and Sam voices 'msttsl.exe' is required too
 SHA256 for 'msttsl.exe': c87f9a489e53d250cb4ed5574af243c35db1a859e2a266e2d9d0d3b241513d5e
 EOF
@@ -108,13 +108,14 @@ EOF
         fi
     fi
 
-    if [[ -d "${script_dir}/installers" ]]; then
-        cp -r "${script_dir}/installers" "${appdata_dir}/installers"
+    if [[ -d "$script_dir/installers" ]]; then
+        cp -r "$script_dir/installers" "$appdata_dir/installers"
     fi
 
     setup_options=(
         --new-session
         --die-with-parent
+        --clearenv
         --unshare-user
         --unshare-ipc
         --unshare-pid
@@ -137,7 +138,7 @@ EOF
         --bind "$appdata_dir" "$appdata_dir_sandboxed"
 
         --setenv DISPLAY "$DISPLAY"
-        --setenv WINEPREFIX "${appdata_dir_sandboxed}/wine"
+        --setenv WINEPREFIX "$appdata_dir_sandboxed/wine"
     )
 
     bwrap "${setup_options[@]}" "/bin/bash" -c '
@@ -147,11 +148,11 @@ EOF
         winecfg -v
         winetricks ole32
 
-        wine "${appdata_dir}/installers/spchapi.exe" /Q
-        wine "${appdata_dir}/installers/tv_enua.exe" /Q
+        wine "$appdata_dir/installers/spchapi.exe" /Q
+        wine "$appdata_dir/installers/tv_enua.exe" /Q
 
-        if [[ -f "${appdata_dir}/installers/msttsl.exe" ]]; then
-            wine "${appdata_dir}/installers/msttsl.exe" /Q
+        if [[ -f "$appdata_dir/installers/msttsl.exe" ]]; then
+            wine "$appdata_dir/installers/msttsl.exe" /Q
         fi
     ' _ "$appdata_dir_sandboxed"
 
@@ -160,7 +161,7 @@ EOF
     exit
 fi
 
-if [[ ! -f "${appdata_dir}/SAPI4/sapi4.exe" ]] || [[ ! -d "${appdata_dir}/wine/drive_c" ]]; then
+if [[ ! -f "$appdata_dir/SAPI4/sapi4.exe" ]] || [[ ! -d "$appdata_dir/wine/drive_c" ]]; then
     printf "%s\n" "ERROR: the SAPI4 server is missing!"
     printf "%s\n" "To install the SAPI4 server run: ${0} install"
 
@@ -191,22 +192,22 @@ runtime_options=(
     --dir /app
     --chdir /app
 
-    --ro-bind "/run/user/${UID}/pulse/native" "/run/user/${UID}/pulse/native"
+    --ro-bind "/run/user/$UID/pulse/native" "/run/user/$UID/pulse/native"
     --ro-bind "$appdata_dir" "$appdata_dir_sandboxed"
-    --ro-bind "${HOME}/.steam/steam/steamapps/common/Team Fortress 2/tf/console.log" "/app/console.log"
-    --ro-bind "${script_dir}/text_to_speech.py" "/app/text_to_speech.py"
-    --ro-bind "${script_dir}/get_sapi4_voice.py" "/app/get_sapi4_voice.py"
-    --ro-bind "${script_dir}/nginx.conf" "/etc/nginx/nginx.conf"
+    --ro-bind "$HOME/.steam/steam/steamapps/common/Team Fortress 2/tf/console.log" "/app/console.log"
+    --ro-bind "$script_dir/text_to_speech.py" "/app/text_to_speech.py"
+    --ro-bind "$script_dir/get_sapi4_voice.py" "/app/get_sapi4_voice.py"
+    --ro-bind "$script_dir/nginx.conf" "/etc/nginx/nginx.conf"
 
-    --setenv PULSE_SERVER "unix:/run/user/${UID}/pulse/native"
-    --setenv WINEPREFIX "${appdata_dir_sandboxed}/wine"
+    --setenv PULSE_SERVER "unix:/run/user/$UID/pulse/native"
+    --setenv WINEPREFIX "$appdata_dir_sandboxed/wine"
 )
 
 exec bwrap "${runtime_options[@]}" "/usr/bin/bash" -c '
     appdata_dir="$1"
-    export PATH="${appdata_dir}:$PATH"
+    export PATH="$appdata_dir:$PATH"
 
-    cd "${appdata_dir}/SAPI4"
+    cd "$appdata_dir/SAPI4"
 
     while true; do xvfb-run -a wine sapi4.exe; sleep 1; done & nginx -g "daemon off;" &
 

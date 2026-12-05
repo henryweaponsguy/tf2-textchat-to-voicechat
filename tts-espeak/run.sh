@@ -47,12 +47,12 @@ runtime_options=(
     --dir /app
     --chdir /app
 
-    --ro-bind "/run/user/${UID}/pulse/native" "/run/user/${UID}/pulse/native"
-    --ro-bind "${HOME}/.steam/steam/steamapps/common/Team Fortress 2/tf/console.log" "/app/console.log"
-    --ro-bind "${script_dir}/text_to_speech.py" "/app/text_to_speech.py"
-    --ro-bind "${script_dir}/get_espeak_voice.py" "/app/get_espeak_voice.py"
+    --ro-bind "/run/user/$UID/pulse/native" "/run/user/$UID/pulse/native"
+    --ro-bind "$HOME/.steam/steam/steamapps/common/Team Fortress 2/tf/console.log" "/app/console.log"
+    --ro-bind "$script_dir/text_to_speech.py" "/app/text_to_speech.py"
+    --ro-bind "$script_dir/get_espeak_voice.py" "/app/get_espeak_voice.py"
 
-    --setenv PULSE_SERVER "unix:/run/user/${UID}/pulse/native"
+    --setenv PULSE_SERVER "unix:/run/user/$UID/pulse/native"
 )
 
 exec bwrap "${runtime_options[@]}" "/app/text_to_speech.py"

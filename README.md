@@ -18,9 +18,9 @@ Text chat/voice chat scripts for TF2 available in Python and Bash. Run the scrip
 
 `poll` - allows creating simple 'yes/no' polls[^1] [^4] [^5]
 
-`radio` - allows queuing YouTube videos to be downloaded and played next. Allows voting to skip the currently playing video (uses [yt-dlp](https://github.com/yt-dlp/yt-dlp) for downloading videos and [FFmpeg](https://ffmpeg.org) for audio normalization)[^1] [^4] [^5]
+`radio` - allows queuing YouTube videos to be downloaded and played next. Allows voting to skip the currently playing video[^1] [^4] [^5]
 
-`radio-browser` - `radio` modified to play videos directly in a web browser instead of downloading them (dedicated software for audio normalization is recommended, e.g. [master_me](https://github.com/trummerschlunk/master_me) or [LSP Autogain](https://lsp-plug.in/?page=manuals&section=autogain_stereo); config files for [Carla](https://kx.studio/Applications:Carla) are provided)[^1] [^4] [^5]
+`radio-browser` - `radio` modified to play videos directly in a web browser instead of downloading them (If using loudness normalization, pass the web browser audio output to the `radio_input` virtual cable input. Otherwise pass it to `virtual_speaker` directly)[^1] [^4] [^5]
 
 `requests` - logs requests to console for easier tracking (e.g. for music requests). Converts YouTube URLs to titles automatically
 
@@ -70,15 +70,15 @@ Add `-condebug` to TF2's launch parameters. Alternatively, add `con_logfile <log
 
 Start TF2 at least once before starting a script/container so the `console.log` file is created
 
-Create a [virtual cable](#helpful-scripts)
+Create a [virtual cable](#helpful-scripts) and connect it to TF2
 
-#### Bubblewrap sandbox
+#### (Option 1) Bubblewrap sandbox
 
 Start a script: `./run.sh`
 
 Update Python dependencies: `./run.sh update`
 
-#### Docker containers
+#### (Option 2) Docker containers
 
 Start a container: `export UID=$(id -u); docker compose up -d`
 
@@ -90,7 +90,7 @@ Rebuild a container to update dependencies: `export UID=$(id -u); docker compose
 
 ### Toggleable automatic text chat messages
 
-Create a `message.cfg` file next to TF2's `autoexec.cfg` file and add this to TF2's `autoexec.cfg`:
+Create a `message.cfg` file in the same directory as TF2's `autoexec.cfg` file and add this to `autoexec.cfg`:
 
 ```
 alias message_loop_key start_message_loop
@@ -137,5 +137,7 @@ Additionally, while you are in the Voice Settings, set `Voice Input Device` to y
 `scripts/compress_soundpack.sh` - compresses a specified directory and creates a text file with its contents
 
 `scripts/normalize_audio_files.sh` - normalizes the loudness of all audio files in a specified directory
+
+`scripts/normalize_audio_files_dynamic.sh` - normalizes the loudness (including within track) of all audio files in a specified directory
 
 `scripts/toggle_virtual_cable.sh` - creates/removes a virtual cable
