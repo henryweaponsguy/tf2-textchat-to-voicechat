@@ -101,8 +101,8 @@ tts_dependencies=(
     "piper-tts[http]"
 )
 
-venv_tts="$venv-tts"
-venv_tts_sandboxed="$venv_sandboxed-tts"
+venv_tts="${venv}-tts"
+venv_tts_sandboxed="${venv_sandboxed}-tts"
 
 setup_options=(
     --new-session
