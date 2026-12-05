@@ -26,8 +26,8 @@ if [[ ! -f "$virtual_cable_modules" ]]; then
     pw-link "$virtual_speaker_name":monitor_FR "$virtual_microphone_name":input_FR
 else
     # Remove the virtual speaker and microphone
-    while IFS= read -r line; do
-        pactl unload-module "$line"
+    while IFS= read -r module; do
+        pactl unload-module "$module"
     done < "$virtual_cable_modules"
 
     rm "$virtual_cable_modules"

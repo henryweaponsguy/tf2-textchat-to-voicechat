@@ -5,8 +5,10 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 system_dependencies=(
     "bwrap"
+    "curl"
     "paplay"
     "python3"
+    "tar"
 )
 
 python_dependencies=(
@@ -32,8 +34,9 @@ if (( ${#missing_dependencies[@]} )); then
     exit 1
 fi
 
-venv="${script_dir}/.appdata"
-venv_sandboxed="/app/.appdata"
+appdata_dir="$script_dir/.appdata"
+appdata_dir_sandboxed="/app/.appdata"
+venv="$appdata_dir/venv"
 
 setup_options=(
     --new-session
@@ -56,8 +59,8 @@ setup_options=(
     --dir /app
     --chdir /app
 
-    --bind "${HOME}/.cache/pip" "/pip-cache"
-    --bind "$venv" "$venv_sandboxed"
+    --bind "$HOME/.cache/pip" "/pip-cache"
+    --bind "$appdata_dir" "$appdata_dir_sandboxed"
 
     --setenv PIP_CACHE_DIR "/pip-cache"
 )
@@ -79,7 +82,13 @@ if [[ ! -x "$venv/bin/python3" ]]; then
         for dependency in "${python_dependencies[@]}"; do
             "$venv_pip" install "$dependency"
         done
-    ' _ "$venv_sandboxed" "${python_dependencies[@]}"
+
+        curl -L -o master_me.tar.xz https://github.com/trummerschlunk/master_me/releases/download/1.3.1/master_me-1.3.1-linux-x86_64.tar.xz
+        tar -xJf master_me.tar.xz --strip-components=1 master_me-1.3.1/master_me-ladspa.so
+        mkdir -p "$appdata_dir/usr/lib/ladspa"
+        mv master_me-ladspa.so "$appdata_dir/usr/lib/ladspa/"
+        rm -f master_me.tar.xz
+    ' _ "$appdata_dir_sandboxed" "${python_dependencies[@]}"
 
     printf "%s\n" "Virtual environment created!"
 fi
@@ -95,7 +104,7 @@ if [[ "${1:-}" == "update" ]]; then
         for dependency in "${python_dependencies[@]}"; do
             "$venv_pip" install --upgrade "$dependency"
         done
-    ' _ "$venv_sandboxed" "${python_dependencies[@]}"
+    ' _ "$appdata_dir_sandboxed" "${python_dependencies[@]}"
 
     printf "%s\n" "Virtual environment updated!"
 
@@ -103,8 +112,10 @@ if [[ "${1:-}" == "update" ]]; then
 fi
 
 
-mkdir -p "${script_dir}/models"
-mkdir -p "${script_dir}/queue"
+mkdir -p "$script_dir/models"
+mkdir -p "$script_dir/queue"
+
+touch "$script_dir/radio.cfg"
 
 runtime_options=(
     --new-session
@@ -126,21 +137,27 @@ runtime_options=(
     --ro-bind /etc/alternatives /etc/alternatives
     --ro-bind /etc/resolv.conf /etc/resolv.conf
 
+    --overlay-src /usr/lib
+    --overlay-src "$appdata_dir/usr/lib"
+    --ro-overlay /usr/lib
+
     --dir /app
     --chdir /app
 
-    --ro-bind "/run/user/${UID}/pulse/native" "/run/user/${UID}/pulse/native"
-    --ro-bind "$venv" "$venv_sandboxed"
-    --ro-bind "${HOME}/.steam/steam/steamapps/common/Team Fortress 2/tf/console.log" "/app/console.log"
-    --ro-bind "${script_dir}/radio.py" "/app/radio.py"
-    --ro-bind "${script_dir}/models" "/app/models"
-    --bind "${script_dir}/queue" "/app/queue"
+    --ro-bind "/run/user/$UID/pulse/native" "/run/user/$UID/pulse/native"
+    --ro-bind "$appdata_dir" "$appdata_dir_sandboxed"
+    --ro-bind "$HOME/.steam/steam/steamapps/common/Team Fortress 2/tf/console.log" "/app/console.log"
+    --ro-bind "$script_dir/radio.py" "/app/radio.py"
+    --bind "$script_dir/radio.cfg" "/app/radio.cfg"
+    --ro-bind "$script_dir/models" "/app/models"
+    --bind "$script_dir/queue" "/app/queue"
 
-    --setenv PULSE_SERVER "unix:/run/user/${UID}/pulse/native"
+    --setenv PULSE_SERVER "unix:/run/user/$UID/pulse/native"
 )
 
 exec bwrap "${runtime_options[@]}" "/usr/bin/bash" -c '
-    venv="$1"
+    appdata_dir="$1"
+    venv="$appdata_dir/venv"
     source "$venv/bin/activate"
 
     python3 -m piper.http_server --data-dir models/ -m "en_US-joe-medium" >/dev/null 2>&1 &
@@ -148,4 +165,4 @@ exec bwrap "${runtime_options[@]}" "/usr/bin/bash" -c '
     sleep 0.5
 
     "/app/radio.py"
-' _ "$venv_sandboxed"
+' _ "$appdata_dir_sandboxed"

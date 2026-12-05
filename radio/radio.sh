@@ -32,6 +32,20 @@ exit_cleanup() {
 trap exit_cleanup SIGINT SIGTERM EXIT
 
 
+# Default config
+recently_played_length=5
+required_vote_count=5
+interlude_chance=100
+sound_dir="${script_dir}/sounds"
+loudness_normalization=1
+console_log="${script_dir}/console.log"
+text_message_file="${script_dir}/message.cfg"
+blacklisted_users=""
+whitelisted_users=""
+blacklisted_words=""
+
+
+default_config_file="$(cat << 'EOF'
 # The length of the recently played list (-1 to make it infinite).
 # Files in the recently played list cannot be queued again
 recently_played_length=5
@@ -43,16 +57,20 @@ required_vote_count=5
 interlude_chance=100
 
 # Announcement sounds directory
-sound_dir="${script_dir}/sounds"
+sound_dir="sounds"
+
+# Loudness normalization within track
+# 1 - enabled, 0 - disabled
+loudness_normalization=1
 
 # Add '-condebug' to TF2's launch parameters.
 # Alternatively, add "con_logfile <logfile location>" to TF2's autoexec.cfg,
 # e.g. "con_logfile console.log". This will create a console.log file in the tf/ directory
-console_log="${script_dir}/console.log"
+console_log="console.log"
 
 # Location of the file storing generated text chat messages.
 # This file should be in the same directory as TF2's autoexec.cfg
-text_message_file="${script_dir}/message.cfg"
+text_message_file="message.cfg"
 
 # User blacklist:
 # Example: "John|pablo\.gonzales\.2007|Engineer Gaming"
@@ -62,13 +80,40 @@ blacklisted_users=""
 whitelisted_users=""
 
 # Word blacklist:
-# Example: "dQw4w9WgXcQ|dwDns8x3Jb4|ZZ5LpwO-An4"
+# Example: "dQw4w9WgXcQ|dwDns8x3Jb4|Rick Astley|Around the World"
 blacklisted_words=""
+EOF
+)"
 
+load_config() {
+    while IFS= read -r line; do
+        line="$(sed 's/^ \+//g; s/ \+$//g' <<< "$line")"
+
+        [[ -z "$line" ]] || [[ "$line" == \#* ]] || [[ "$line" != *=* ]] && continue
+
+        key="${line%%=*}"
+        key="$(sed 's/^ \+//g; s/ \+$//g' <<< "$key")"
+        value="${line#*=}"
+        value="$(sed 's/^ \+//g; s/ \+$//g' <<< "$value")"
+
+        if [[ "$value" == \"*\" ]] || [[ "$value" == \'*\' ]]; then
+            value="${value:1:-1}"
+        fi
+
+        if [[ -e "$script_dir/$value" ]]; then
+            value="$script_dir/$value"
+        fi
+
+        if declare -p "$key" >/dev/null 2>&1; then
+            printf -v "$key" "%s" "$value"
+        fi
+    done
+}
 
 paplay_pid_file="/tmp/paplay.pid"
 queue_pid_file="/tmp/queue.pid"
 download_queue_pid_file="/tmp/downloader.pid"
+config_file="${script_dir}/radio.cfg"
 queue_dir="${script_dir}/queue"
 queue_file="${queue_dir}/queue.txt"
 download_queue_file="${queue_dir}/download_queue.txt"
@@ -77,9 +122,17 @@ voting_open_state_file="/tmp/voting.open"
 
 mkdir -p "$queue_dir"
 
-for file in "$queue_file" "$download_queue_file" "$recently_played_file"; do
+for file in "$config_file" "$queue_file" "$download_queue_file" "$recently_played_file"; do
     touch "$file"
 done
+
+if [[ -f "$config_file" ]] && [[ ! -s "$config_file" ]]; then
+    printf "%s\n" "$default_config_file" > "$config_file"
+fi
+
+if [[ -s "$config_file" ]]; then
+    load_config
+fi
 
 > "$text_message_file"
 
@@ -135,6 +188,181 @@ play_sound() {
     paplay --device=virtual_speaker --client-name=soundboard "$selected_file" >/dev/null 2>&1
 }
 
+normalize_audio_dynamic() {
+    local audio_file="$1"
+    local codec="$2"
+    local sample_rate="$3"
+    local channels="$4"
+
+    # Normalization parameters
+    bypass="0"
+    target="-32"
+    input_gain="0"
+    phase_l="0"
+    phase_r="0"
+    mono="0"
+    dc_blocker="0"
+    stereo_correct="0"
+    gate_bypass="1"
+    gate_threshold="-90"
+    gate_attack="1"
+    gate_hold="50"
+    gate_release="430.5"
+    eq_bypass="0"
+    eq_highpass_freq="5"
+    eq_tilt_gain="0"
+    eq_side_gain="1"
+    eq_side_freq="600"
+    eq_side_bandwidth="1"
+    leveler_bypass="0"
+    leveler_speed="20"
+    leveler_brake_threshold="-20"
+    leveler_max_plus="20"
+    leveler_max_minus="20"
+    kneecomp_bypass="0"
+    kneecomp_strength="20"
+    kneecomp_threshold="-4"
+    kneecomp_attack="20"
+    kneecomp_release="340"
+    kneecomp_knee="6"
+    kneecomp_link="60"
+    kneecomp_fffb="50"
+    kneecomp_makeup="0"
+    kneecomp_drywet="50"
+    mscomp_bypass="0"
+    low_strength="10"
+    low_threshold="-3"
+    low_attack="15"
+    low_release="150"
+    low_knee="12"
+    low_link="70"
+    low_crossover="60"
+    high_strength="30"
+    high_threshold="-12"
+    high_attack="8"
+    high_release="30"
+    high_knee="12"
+    high_link="30"
+    high_crossover="8000"
+    makeup="1"
+    limiter_bypass="0"
+    limiter_strength="80"
+    limiter_threshold="6"
+    limiter_attack="3"
+    limiter_release="40"
+    limiter_knee="3"
+    limiter_fffb="50"
+    limiter_makeup="0"
+    brickwall_bypass="0"
+    brickwall_ceiling="-1"
+    brickwall_release="75"
+
+    local temp_file="${audio_file%.*}-tmp.${audio_file##*.}"
+
+    # Normalize the file
+    ffmpeg \
+        -hide_banner \
+        -loglevel error \
+        -i "$audio_file" \
+        -filter:a \
+            "ladspa=file=/usr/lib/ladspa/master_me-ladspa.so:plugin=master_me:controls=$bypass|$target|$input_gain|$phase_l|$phase_r|$mono|$dc_blocker|$stereo_correct|$gate_bypass|$gate_threshold|$gate_attack|$gate_hold|$gate_release|$eq_bypass|$eq_highpass_freq|$eq_tilt_gain|$eq_side_gain|$eq_side_freq|$eq_side_bandwidth|$leveler_bypass|$leveler_speed|$leveler_brake_threshold|$leveler_max_plus|$leveler_max_minus|$kneecomp_bypass|$kneecomp_strength|$kneecomp_threshold|$kneecomp_attack|$kneecomp_release|$kneecomp_knee|$kneecomp_link|$kneecomp_fffb|$kneecomp_makeup|$kneecomp_drywet|$mscomp_bypass|$low_strength|$low_threshold|$low_attack|$low_release|$low_knee|$low_link|$low_crossover|$high_strength|$high_threshold|$high_attack|$high_release|$high_knee|$high_link|$high_crossover|$makeup|$limiter_bypass|$limiter_strength|$limiter_threshold|$limiter_attack|$limiter_release|$limiter_knee|$limiter_fffb|$limiter_makeup|$brickwall_bypass|$brickwall_ceiling|$brickwall_release" \
+        -acodec "$codec" \
+        -ar "$sample_rate" \
+        -ac "$channels" \
+        -y \
+        "$temp_file" \
+    && mv "$temp_file" "$audio_file"
+}
+
+normalize_audio_lufs() {
+    local audio_file="$1"
+    local codec="$2"
+    local sample_rate="$3"
+    local channels="$4"
+    local duration="$5"
+
+    # Normalization parameters
+    local lufs="-23"
+    local tolerance="-1.0"
+    local loudness_range="9"
+    local target_peak="-9"
+    local peak_tolerance="0.3"
+
+    local temp_file="${audio_file%.*}-tmp.${audio_file##*.}"
+
+    # LUFS normalization cannot be calculated for very short files, use peak normalization instead
+    if (( $(bc -l <<< "$duration < 0.4") )); then
+        # Analyze the file
+        local current_peak=$(
+            ffmpeg \
+                -hide_banner \
+                -loglevel info \
+                -i "$audio_file" \
+                -filter:a "volumedetect" \
+                -f null - 2>&1 |
+            grep "max_volume: " | cut -d ':' -f 2 | cut -d ' ' -f 2
+        )
+        local gain=$(bc -l <<< "$target_peak - $current_peak")
+
+        # Normalize the file
+        ffmpeg \
+            -hide_banner \
+            -loglevel error \
+            -i "$audio_file" \
+            -filter:a "volume=${gain}dB" \
+            -acodec "$codec" \
+            -ar "$sample_rate" \
+            -ac "$channels" \
+            -y \
+            "$temp_file" \
+        && mv "$temp_file" "$audio_file"
+    else
+        # Analyze the file
+        local input_i input_tp input_lra input_thresh
+        IFS=$'\t' read input_i input_tp input_lra input_thresh < <(
+            ffmpeg \
+                -hide_banner \
+                -loglevel info \
+                -i "$audio_file" \
+                -filter:a \
+                    "loudnorm=\
+                    I=${lufs}:\
+                    TP=${tolerance}:\
+                    LRA=${loudness_range}:\
+                    print_format=json" \
+                -f null - 2>&1 |
+            sed -n '/^{/,/}$/p' |
+            jq -r '[.input_i, .input_tp, .input_lra, .input_thresh] | @tsv'
+        )
+
+        # Skip silent files
+        if [[ "$input_i" != "-inf" ]]; then
+            # Normalize the file
+            ffmpeg \
+                -hide_banner \
+                -loglevel error \
+                -i "$audio_file" \
+                -filter:a \
+                    "loudnorm=\
+                    I=${lufs}:\
+                    TP=${tolerance}:\
+                    LRA=${loudness_range}:\
+                    linear=true:\
+                    measured_I=${input_i}:\
+                    measured_LRA=${input_lra}:\
+                    measured_tp=${input_tp}:\
+                    measured_thresh=${input_thresh}" \
+                -acodec "$codec" \
+                -ar "$sample_rate" \
+                -ac "$channels" \
+                -y \
+                "$temp_file" \
+            && mv "$temp_file" "$audio_file"
+        fi
+    fi
+
+}
+
 download_file() {
     local video_id="$1"
     local username="$2"
@@ -178,6 +406,15 @@ download_file() {
 
         printf "%-25s%s\n" "Title:" "$title" >&2
         printf "%-25s%s\n" "Channel:" "$channel" >&2
+        printf "\n" >&2
+
+        # Remove videos with blacklisted titles
+        shopt -s nocasematch
+        if [[ "$title" =~ $re_blacklisted_words ]]; then
+            printf "%-25s%s\n" "Blacklisted title:" "$title" >&2
+            return
+        fi
+        shopt -u nocasematch
 
         # Download the file
         yt-dlp \
@@ -197,15 +434,6 @@ download_file() {
             audio_file=""
             printf "%-25s%s\n" "Video unavailable:" "$title" >&2
         else
-            # Normalization parameters
-            local lufs="-23"
-            local tolerance="-1.0"
-            local loudness_range="9"
-            local target_peak="-9"
-            local peak_tolerance="0.3"
-
-            local temp_file="${audio_file%.*}-tmp.${audio_file##*.}"
-
             # Get codec, sample rate, channel count and duration
             local codec sample_rate channels duration
             IFS=$'\t' read codec sample_rate channels duration < <(
@@ -223,75 +451,10 @@ download_file() {
             [[ "$codec" == "opus" ]] && codec="libopus"
             [[ "$codec" == "vorbis" ]] && codec="libvorbis"
 
-            # LUFS normalization cannot be calculated for very short files, use peak normalization instead
-            if (( $(bc -l <<< "$duration < 0.4") )); then
-                # Analyze the file
-                local current_peak=$(
-                    ffmpeg \
-                        -hide_banner \
-                        -loglevel info \
-                        -i "$audio_file" \
-                        -filter:a "volumedetect" \
-                        -f null - 2>&1 |
-                    grep "max_volume: " | cut -d ':' -f 2 | cut -d ' ' -f 2
-                )
-                local gain=$(bc -l <<< "$target_peak - $current_peak")
-
-                # Normalize the file
-                ffmpeg \
-                    -hide_banner \
-                    -loglevel error \
-                    -i "$audio_file" \
-                    -filter:a "volume=${gain}dB" \
-                    -acodec "$codec" \
-                    -ar "$sample_rate" \
-                    -ac "$channels" \
-                    -y \
-                    "$temp_file" \
-                && mv "$temp_file" "$audio_file"
+            if (( "$loudness_normalization" == 1 )); then
+                normalize_audio_dynamic "$audio_file" "$codec" "$sample_rate" "$channels"
             else
-                # Analyze the file
-                local input_i input_tp input_lra input_thresh
-                IFS=$'\t' read input_i input_tp input_lra input_thresh < <(
-                    ffmpeg \
-                        -hide_banner \
-                        -loglevel info \
-                        -i "$audio_file" \
-                        -filter:a \
-                            "loudnorm=\
-                            I=${lufs}:\
-                            TP=${tolerance}:\
-                            LRA=${loudness_range}:\
-                            print_format=json" \
-                        -f null - 2>&1 |
-                    sed -n '/^{/,/}$/p' |
-                    jq -r '[.input_i, .input_tp, .input_lra, .input_thresh] | @tsv'
-                )
-
-                # Skip silent files
-                if [[ "$input_i" != "-inf" ]]; then
-                    # Normalize the file
-                    ffmpeg \
-                        -hide_banner \
-                        -loglevel error \
-                        -i "$audio_file" \
-                        -filter:a \
-                            "loudnorm=\
-                            I=${lufs}:\
-                            TP=${tolerance}:\
-                            LRA=${loudness_range}:\
-                            linear=true:\
-                            measured_I=${input_i}:\
-                            measured_LRA=${input_lra}:\
-                            measured_tp=${input_tp}:\
-                            measured_thresh=${input_thresh}" \
-                        -acodec "$codec" \
-                        -ar "$sample_rate" \
-                        -ac "$channels" \
-                        -y \
-                        "$temp_file" \
-                    && mv "$temp_file" "$audio_file"
-                fi
+                normalize_audio_lufs "$audio_file" "$codec" "$sample_rate" "$channels" "$duration"
             fi
 
             printf "%-25s%s\n" "Downloaded:" "$audio_file_stem" >&2
@@ -345,6 +508,10 @@ play_queue() {
     tail -n +2 "$queue_file" > "$queue_file.tmp" && cat "$queue_file.tmp" > "$queue_file" && rm "$queue_file.tmp"
 
     if [[ -f "$audio_file" ]]; then
+        if [[ -s "$config_file" ]]; then
+            load_config
+        fi
+
         printf "\033[33m%-25s%s\033[0m\n" "Now playing:" "$audio_file_stem" >&2
 
         local video_id=""

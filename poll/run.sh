@@ -23,7 +23,7 @@ if (( ${#missing_dependencies[@]} )); then
 fi
 
 
-mkdir -p "${script_dir}/sounds"
+mkdir -p "$script_dir/sounds"
 
 runtime_options=(
     --new-session
@@ -47,13 +47,13 @@ runtime_options=(
     --dir /app
     --chdir /app
 
-    --ro-bind "/run/user/${UID}/pulse/native" "/run/user/${UID}/pulse/native"
-    --ro-bind "${HOME}/.steam/steam/steamapps/common/Team Fortress 2/tf/console.log" "/app/console.log"
-    --bind "${HOME}/.steam/steam/steamapps/common/Team Fortress 2/tf/cfg/overrides/message.cfg" "/app/message.cfg"
-    --ro-bind "${script_dir}/poll.py" "/app/poll.py"
-    --ro-bind "${script_dir}/sounds" "/app/sounds"
+    --ro-bind "/run/user/$UID/pulse/native" "/run/user/$UID/pulse/native"
+    --ro-bind "$HOME/.steam/steam/steamapps/common/Team Fortress 2/tf/console.log" "/app/console.log"
+    --bind "$HOME/.steam/steam/steamapps/common/Team Fortress 2/tf/cfg/overrides/message.cfg" "/app/message.cfg"
+    --ro-bind "$script_dir/poll.py" "/app/poll.py"
+    --ro-bind "$script_dir/sounds" "/app/sounds"
 
-    --setenv PULSE_SERVER "unix:/run/user/${UID}/pulse/native"
+    --setenv PULSE_SERVER "unix:/run/user/$UID/pulse/native"
 )
 
 exec bwrap "${runtime_options[@]}" "/app/poll.py"

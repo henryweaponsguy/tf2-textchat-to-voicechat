@@ -25,40 +25,100 @@ signal.signal(signal.SIGINT, exit_cleanup)
 signal.signal(signal.SIGTERM, exit_cleanup)
 
 
+# Default config
+recently_played_length = 5
+required_vote_count = 5
+interlude_chance = 100
+sound_dir = script_dir / "sounds"
+loudness_normalization = 1
+console_log = script_dir / "console.log"
+text_message_file = script_dir / "message.cfg"
+blacklisted_users = ""
+whitelisted_users = ""
+blacklisted_words = ""
+
+default_config_file = r"""
 # The length of the recently played list (-1 to make it infinite).
 # Files in the recently played list cannot be queued again
-recently_played_length = 5
+recently_played_length=5
 
 # Required votes to skip the currently playing file
-required_vote_count = 5
+required_vote_count=5
 
 # Chance of playing a sound cue between files (0-100)
-interlude_chance = 100
+interlude_chance=100
 
 # Announcement sounds directory
-sound_dir = script_dir / "sounds"
+sound_dir="sounds"
+
+# Loudness normalization within track
+# 1 - enabled, 0 - disabled
+loudness_normalization=1
 
 # Add '-condebug' to TF2's launch parameters.
 # Alternatively, add "con_logfile <logfile location>" to TF2's autoexec.cfg,
 # e.g. "con_logfile console.log". This will create a console.log file in the tf/ directory
-console_log = script_dir / "console.log"
+console_log="console.log"
 
 # Location of the file storing generated text chat messages.
 # This file should be in the same directory as TF2's autoexec.cfg
-text_message_file = script_dir / "message.cfg"
+text_message_file="message.cfg"
 
 # User blacklist:
 # Example: "John|pablo\.gonzales\.2007|Engineer Gaming"
-blacklisted_users = ""
+blacklisted_users=""
 
 # Alternatively, a whitelist:
-whitelisted_users = ""
+whitelisted_users=""
 
 # Word blacklist:
-# Example: "dQw4w9WgXcQ|dwDns8x3Jb4|ZZ5LpwO-An4"
-blacklisted_words = ""
+# Example: "dQw4w9WgXcQ|dwDns8x3Jb4|Rick Astley|Around the World"
+blacklisted_words=""
+"""
 
 
+def load_config():
+    global recently_played_length
+    global required_vote_count
+    global interlude_chance
+    global sound_dir
+    global loudness_normalization
+    global console_log
+    global text_message_file
+    global blacklisted_users
+    global whitelisted_users
+    global blacklisted_words
+
+    for line in config_file.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+
+        key, value = line.split("=", 1)
+
+        key = key.strip()
+
+        value = value.strip()
+        if value.startswith(('"', "'")) and value[0] == value[-1]:
+            value = value[1:-1]
+
+        path = Path(value)
+
+        if path.is_absolute() and path.exists():
+            value = path
+        elif (script_dir / path).exists():
+            value = script_dir / path
+        elif value.isdigit():
+            value = int(value)
+        elif value.lower() in ("true", "false"):
+            value = value.lower() == "true"
+
+        if key in globals():
+            globals()[key] = value
+
+
+config_file = script_dir / "radio.cfg"
 queue_dir = script_dir / "queue"
 queue_file = queue_dir / "queue.txt"
 download_queue_file = queue_dir / "download_queue.txt"
@@ -66,8 +126,15 @@ recently_played_file = queue_dir / "recently_played.txt"
 
 queue_dir.mkdir(parents=True, exist_ok=True)
 
-for file in [queue_file, download_queue_file, recently_played_file]:
+for file in (config_file, queue_file, download_queue_file, recently_played_file):
     file.touch()
+
+if config_file.exists() and config_file.stat().st_size == 0:
+    with open(config_file, "w") as file:
+        file.write(default_config_file.lstrip("\n"))
+
+if config_file.exists() and config_file.stat().st_size > 0:
+    load_config()
 
 open(text_message_file, "w").close()
 
@@ -145,6 +212,226 @@ def play_sound(sound):
     )
 
 
+def normalize_audio_dynamic(audio_file, codec, sample_rate, channels):
+    # Normalization parameters
+    bypass = "0"
+    target = "-32"
+    input_gain = "0"
+    phase_l = "0"
+    phase_r = "0"
+    mono = "0"
+    dc_blocker = "0"
+    stereo_correct = "0"
+    gate_bypass = "1"
+    gate_threshold = "-90"
+    gate_attack = "1"
+    gate_hold = "50"
+    gate_release = "430.5"
+    eq_bypass = "0"
+    eq_highpass_freq = "5"
+    eq_tilt_gain = "0"
+    eq_side_gain = "1"
+    eq_side_freq = "600"
+    eq_side_bandwidth = "1"
+    leveler_bypass = "0"
+    leveler_speed = "20"
+    leveler_brake_threshold = "-20"
+    leveler_max_plus = "20"
+    leveler_max_minus = "20"
+    kneecomp_bypass = "0"
+    kneecomp_strength = "20"
+    kneecomp_threshold = "-4"
+    kneecomp_attack = "20"
+    kneecomp_release = "340"
+    kneecomp_knee = "6"
+    kneecomp_link = "60"
+    kneecomp_fffb = "50"
+    kneecomp_makeup = "0"
+    kneecomp_drywet = "50"
+    mscomp_bypass = "0"
+    low_strength = "10"
+    low_threshold = "-3"
+    low_attack = "15"
+    low_release = "150"
+    low_knee = "12"
+    low_link = "70"
+    low_crossover = "60"
+    high_strength = "30"
+    high_threshold = "-12"
+    high_attack = "8"
+    high_release = "30"
+    high_knee = "12"
+    high_link = "30"
+    high_crossover = "8000"
+    makeup = "1"
+    limiter_bypass = "0"
+    limiter_strength = "80"
+    limiter_threshold = "6"
+    limiter_attack = "3"
+    limiter_release = "40"
+    limiter_knee = "3"
+    limiter_fffb = "50"
+    limiter_makeup = "0"
+    brickwall_bypass = "0"
+    brickwall_ceiling = "-1"
+
+    temp_file = audio_file.parent / f"{audio_file.name}-tmp{audio_file.suffix}"
+
+    # Normalize the file
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-i",
+            str(audio_file),
+            "-filter:a",
+            f"ladspa=file=/usr/lib/ladspa/master_me-ladspa.so:plugin=master_me:controls={bypass}|{target}|{input_gain}|{phase_l}|{phase_r}|{mono}|{dc_blocker}|{stereo_correct}|{gate_bypass}|{gate_threshold}|{gate_attack}|{gate_hold}|{gate_release}|{eq_bypass}|{eq_highpass_freq}|{eq_tilt_gain}|{eq_side_gain}|{eq_side_freq}|{eq_side_bandwidth}|{leveler_bypass}|{leveler_speed}|{leveler_brake_threshold}|{leveler_max_plus}|{leveler_max_minus}|{kneecomp_bypass}|{kneecomp_strength}|{kneecomp_threshold}|{kneecomp_attack}|{kneecomp_release}|{kneecomp_knee}|{kneecomp_link}|{kneecomp_fffb}|{kneecomp_makeup}|{kneecomp_drywet}|{mscomp_bypass}|{low_strength}|{low_threshold}|{low_attack}|{low_release}|{low_knee}|{low_link}|{low_crossover}|{high_strength}|{high_threshold}|{high_attack}|{high_release}|{high_knee}|{high_link}|{high_crossover}|{makeup}|{limiter_bypass}|{limiter_strength}|{limiter_threshold}|{limiter_attack}|{limiter_release}|{limiter_knee}|{limiter_fffb}|{limiter_makeup}|{brickwall_bypass}|{brickwall_ceiling}|{brickwall_release}",
+            "-acodec",
+            codec,
+            "-ar",
+            str(sample_rate),
+            "-ac",
+            str(channels),
+            "-y",
+            str(temp_file),
+        ]
+    )
+
+    temp_file.replace(audio_file)
+
+
+def normalize_audio_lufs(audio_file, codec, sample_rate, channels, duration):
+    # Normalization parameters
+    lufs = -23
+    tolerance = -1.0
+    loudness_range = 9
+    target_peak = -9
+    peak_tolerance = 0.3
+
+    temp_file = audio_file.parent / f"{audio_file.name}-tmp{audio_file.suffix}"
+
+    # LUFS normalization cannot be calculated for very short files, use peak normalization instead
+    if duration < 0.4:
+        # Analyze the file
+        analysis_output = subprocess.run(
+            [
+                "ffmpeg",
+                "-hide_banner",
+                "-loglevel",
+                "info",
+                "-i",
+                str(audio_file),
+                "-filter:a",
+                "volumedetect",
+                "-f",
+                "null",
+                "-",
+            ],
+            capture_output=True,
+            text=True,
+        ).stderr
+
+        current_peak = float(
+            re.search(r"max_volume: +(.+) +dB", analysis_output).group(1)
+        )
+        gain = target_peak - current_peak
+
+        # Normalize the file
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-i",
+                str(audio_file),
+                "-filter:a",
+                f"volume={gain}dB",
+                "-acodec",
+                codec,
+                "-ar",
+                str(sample_rate),
+                "-ac",
+                str(channels),
+                "-y",
+                str(temp_file),
+            ]
+        )
+
+        temp_file.replace(audio_file)
+    else:
+        # Analyze the file
+        analysis_output = subprocess.run(
+            [
+                "ffmpeg",
+                "-hide_banner",
+                "-loglevel",
+                "info",
+                "-i",
+                str(audio_file),
+                "-filter:a",
+                (
+                    "loudnorm="
+                    f"I={lufs}:"
+                    f"TP={tolerance}:"
+                    f"LRA={loudness_range}:"
+                    "print_format=json"
+                ),
+                "-f",
+                "null",
+                "-",
+            ],
+            capture_output=True,
+            text=True,
+        ).stderr
+
+        file_parameters = json.loads(
+            re.search(r"\{[\s\S]*\}", analysis_output).group(0)
+        )
+        input_i = file_parameters["input_i"]
+        input_tp = file_parameters["input_tp"]
+        input_lra = file_parameters["input_lra"]
+        input_thresh = file_parameters["input_thresh"]
+
+        # Skip silent files
+        if input_i != "-inf":
+            # Normalize the file
+            subprocess.run(
+                [
+                    "ffmpeg",
+                    "-hide_banner",
+                    "-loglevel",
+                    "error",
+                    "-i",
+                    str(audio_file),
+                    "-filter:a",
+                    (
+                        "loudnorm="
+                        f"I={lufs}:"
+                        f"TP={tolerance}:"
+                        f"LRA={loudness_range}:"
+                        "linear=true:"
+                        f"measured_I={input_i}:"
+                        f"measured_LRA={input_lra}:"
+                        f"measured_tp={input_tp}:"
+                        f"measured_thresh={input_thresh}"
+                    ),
+                    "-acodec",
+                    codec,
+                    "-ar",
+                    str(sample_rate),
+                    "-ac",
+                    str(channels),
+                    "-y",
+                    str(temp_file),
+                ]
+            )
+
+            temp_file.replace(audio_file)
+
+
 def download_file(video_id, username):
     print(f"{'Downloading:':<25}{video_id}")
     print(f"{'Queued by:':<25}{username}")
@@ -192,6 +479,12 @@ def download_file(video_id, username):
 
         print(f"{'Title:':<25}{title}")
         print(f"{'Channel:':<25}{channel}")
+        print()
+
+        # Remove videos with blacklisted titles
+        if re_blacklisted_words.search(title):
+            print(f"\033[32m{'Blacklisted title:':<25}{title}\033[0m")
+            return
 
         # Download the file
         subprocess.run(
@@ -223,15 +516,6 @@ def download_file(video_id, username):
         if not audio_file.exists():
             print(f"{'Video unavailable:':<25}{title}")
             return
-
-        # Normalization parameters
-        lufs = -23
-        tolerance = -1.0
-        loudness_range = 9
-        target_peak = -9
-        peak_tolerance = 0.3
-
-        temp_file = audio_file.parent / f"{audio_file.name}-tmp{audio_file.suffix}"
 
         # Get codec, sample rate, channel count and duration
         ffprobe_output = subprocess.run(
@@ -265,124 +549,10 @@ def download_file(video_id, username):
         if codec == "vorbis":
             codec = "libvorbis"
 
-        # LUFS normalization cannot be calculated for very short files, use peak normalization instead
-        if duration < 0.4:
-            # Analyze the file
-            analysis_output = subprocess.run(
-                [
-                    "ffmpeg",
-                    "-hide_banner",
-                    "-loglevel",
-                    "info",
-                    "-i",
-                    str(audio_file),
-                    "-filter:a",
-                    "volumedetect",
-                    "-f",
-                    "null",
-                    "-",
-                ],
-                capture_output=True,
-                text=True,
-            ).stderr
-
-            current_peak = float(
-                re.search(r"max_volume: +(.+) +dB", analysis_output).group(1)
-            )
-            gain = target_peak - current_peak
-
-            # Normalize the file
-            subprocess.run(
-                [
-                    "ffmpeg",
-                    "-hide_banner",
-                    "-loglevel",
-                    "error",
-                    "-i",
-                    str(audio_file),
-                    "-filter:a",
-                    f"volume={gain}dB",
-                    "-acodec",
-                    codec,
-                    "-ar",
-                    str(sample_rate),
-                    "-ac",
-                    str(channels),
-                    "-y",
-                    str(temp_file),
-                ]
-            )
-
-            temp_file.replace(audio_file)
+        if loudness_normalization == 1:
+            normalize_audio_dynamic(audio_file, codec, sample_rate, channels)
         else:
-            # Analyze the file
-            analysis_output = subprocess.run(
-                [
-                    "ffmpeg",
-                    "-hide_banner",
-                    "-loglevel",
-                    "info",
-                    "-i",
-                    str(audio_file),
-                    "-filter:a",
-                    (
-                        "loudnorm="
-                        f"I={lufs}:"
-                        f"TP={tolerance}:"
-                        f"LRA={loudness_range}:"
-                        "print_format=json"
-                    ),
-                    "-f",
-                    "null",
-                    "-",
-                ],
-                capture_output=True,
-                text=True,
-            ).stderr
-
-            file_parameters = json.loads(
-                re.search(r"\{[\s\S]*\}", analysis_output).group(0)
-            )
-            input_i = file_parameters["input_i"]
-            input_tp = file_parameters["input_tp"]
-            input_lra = file_parameters["input_lra"]
-            input_thresh = file_parameters["input_thresh"]
-
-            # Skip silent files
-            if input_i != "-inf":
-                # Normalize the file
-                subprocess.run(
-                    [
-                        "ffmpeg",
-                        "-hide_banner",
-                        "-loglevel",
-                        "error",
-                        "-i",
-                        str(audio_file),
-                        "-filter:a",
-                        (
-                            "loudnorm="
-                            f"I={lufs}:"
-                            f"TP={tolerance}:"
-                            f"LRA={loudness_range}:"
-                            "linear=true:"
-                            f"measured_I={input_i}:"
-                            f"measured_LRA={input_lra}:"
-                            f"measured_tp={input_tp}:"
-                            f"measured_thresh={input_thresh}"
-                        ),
-                        "-acodec",
-                        codec,
-                        "-ar",
-                        str(sample_rate),
-                        "-ac",
-                        str(channels),
-                        "-y",
-                        str(temp_file),
-                    ]
-                )
-
-                temp_file.replace(audio_file)
+            normalize_audio_lufs(audio_file, codec, sample_rate, channels, duration)
 
         print(f"{'Downloaded:':<25}{audio_file.stem}")
 
@@ -446,6 +616,9 @@ def play_queue():
         file.truncate()
 
     if audio_file.is_file():
+        if config_file.is_file() and config_file.stat().st_size > 0:
+            load_config()
+
         print(f"\033[33m{'Now playing:':<25}{audio_file.stem}\033[0m")
 
         clean_title = audio_file.stem
@@ -505,7 +678,7 @@ def start_download_queue():
     last_mtime = download_queue_file.stat().st_mtime
 
     while True:
-        while download_queue_file.exists() and download_queue_file.stat().st_size > 0:
+        while download_queue_file.is_file() and download_queue_file.stat().st_size > 0:
             download_queue()
 
         while True:
@@ -520,7 +693,7 @@ def start_queue():
     last_mtime = queue_file.stat().st_mtime
 
     while True:
-        while queue_file.exists() and queue_file.stat().st_size > 0:
+        while queue_file.is_file() and queue_file.stat().st_size > 0:
             play_queue()
 
         print(f"\033[36m{'Queue:':<25}{'No more files in the queue'}\033[0m")

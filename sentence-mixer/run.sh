@@ -23,7 +23,7 @@ if (( ${#missing_dependencies[@]} )); then
 fi
 
 
-mkdir -p "${script_dir}/voices"
+mkdir -p "$script_dir/voices"
 
 runtime_options=(
     --new-session
@@ -48,14 +48,14 @@ runtime_options=(
     --dir /app
     --chdir /app
 
-    --ro-bind "/run/user/${UID}/pulse/native" "/run/user/${UID}/pulse/native"
-    --ro-bind "${HOME}/.steam/steam/steamapps/common/Team Fortress 2/tf/console.log" "/app/console.log"
-    --ro-bind "${script_dir}/sentence_mixer.py" "/app/sentence_mixer.py"
-    --ro-bind "${script_dir}/convert_numbers_to_words.py" "/app/convert_numbers_to_words.py"
-    --ro-bind "${script_dir}/get_sentencemixed_voice.py" "/app/get_sentencemixed_voice.py"
-    --ro-bind "${script_dir}/voices" "/app/voices"
+    --ro-bind "/run/user/$UID/pulse/native" "/run/user/$UID/pulse/native"
+    --ro-bind "$HOME/.steam/steam/steamapps/common/Team Fortress 2/tf/console.log" "/app/console.log"
+    --ro-bind "$script_dir/sentence_mixer.py" "/app/sentence_mixer.py"
+    --ro-bind "$script_dir/convert_numbers_to_words.py" "/app/convert_numbers_to_words.py"
+    --ro-bind "$script_dir/get_sentencemixed_voice.py" "/app/get_sentencemixed_voice.py"
+    --ro-bind "$script_dir/voices" "/app/voices"
 
-    --setenv PULSE_SERVER "unix:/run/user/${UID}/pulse/native"
+    --setenv PULSE_SERVER "unix:/run/user/$UID/pulse/native"
 )
 
 exec bwrap "${runtime_options[@]}" "/app/sentence_mixer.py"

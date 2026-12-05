@@ -27,48 +27,110 @@ signal.signal(signal.SIGINT, exit_cleanup)
 signal.signal(signal.SIGTERM, exit_cleanup)
 
 
-# The length of the recently played list (-1 to make it infinite).
-# Videos in the recently played list cannot be queued again
+# Default config
 recently_played_length = 5
-
-# Required votes to skip the currently playing video
 required_vote_count = 5
+interlude_chance = 100
+sound_dir = script_dir / "sounds"
+console_log = script_dir / "console.log"
+text_message_file = script_dir / "message.cfg"
+blacklisted_users = ""
+whitelisted_users = ""
+blacklisted_words = ""
+
+default_config_file = r"""
+# The length of the recently played list (-1 to make it infinite).
+# Files in the recently played list cannot be queued again
+recently_played_length=5
+
+# Required votes to skip the currently playing file
+required_vote_count=5
 
 # Chance of playing a sound cue between files (0-100)
-interlude_chance = 100
+interlude_chance=100
 
 # Announcement sounds directory
-sound_dir = script_dir / "sounds"
+sound_dir="sounds"
 
 # Add '-condebug' to TF2's launch parameters.
 # Alternatively, add "con_logfile <logfile location>" to TF2's autoexec.cfg,
 # e.g. "con_logfile console.log". This will create a console.log file in the tf/ directory
-console_log = script_dir / "console.log"
+console_log="console.log"
 
 # Location of the file storing generated text chat messages.
 # This file should be in the same directory as TF2's autoexec.cfg
-text_message_file = script_dir / "message.cfg"
+text_message_file="message.cfg"
 
 # User blacklist:
-# Example: "John|pablo.gonzales.2007|Engineer Gaming"
-blacklisted_users = ""
+# Example: "John|pablo\.gonzales\.2007|Engineer Gaming"
+blacklisted_users=""
 
 # Alternatively, a whitelist:
-whitelisted_users = ""
+whitelisted_users=""
 
 # Word blacklist:
-# Example: "dQw4w9WgXcQ|dwDns8x3Jb4|ZZ5LpwO-An4"
-blacklisted_words = ""
+# Example: "dQw4w9WgXcQ|dwDns8x3Jb4|Rick Astley|Around the World"
+blacklisted_words=""
+"""
 
 
+def load_config():
+    global recently_played_length
+    global required_vote_count
+    global interlude_chance
+    global sound_dir
+    global loudness_normalization
+    global console_log
+    global text_message_file
+    global blacklisted_users
+    global whitelisted_users
+    global blacklisted_words
+
+    for line in config_file.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+
+        key, value = line.split("=", 1)
+
+        key = key.strip()
+
+        value = value.strip()
+        if value.startswith(('"', "'")) and value[0] == value[-1]:
+            value = value[1:-1]
+
+        path = Path(value)
+
+        if path.is_absolute() and path.exists():
+            value = path
+        elif (script_dir / path).exists():
+            value = script_dir / path
+        elif value.isdigit():
+            value = int(value)
+        elif value.lower() in ("true", "false"):
+            value = value.lower() == "true"
+
+        if key in globals():
+            globals()[key] = value
+
+
+config_file = script_dir / "radio.cfg"
 queue_dir = script_dir / "queue"
 queue_file = queue_dir / "queue.txt"
 recently_played_file = queue_dir / "recently_played.txt"
 
 queue_dir.mkdir(parents=True, exist_ok=True)
 
-for file in [queue_file, recently_played_file]:
+for file in (config_file, queue_file, recently_played_file):
     file.touch()
+
+if config_file.exists() and config_file.stat().st_size == 0:
+    with open(config_file, "w") as file:
+        file.write(default_config_file.lstrip("\n"))
+
+if config_file.exists() and config_file.stat().st_size > 0:
+    load_config()
 
 open(text_message_file, "w").close()
 
@@ -272,6 +334,11 @@ def add_to_queue(video_id):
         print(f"{'Channel:':<25}{channel}")
         print()
 
+        # Remove videos with blacklisted titles
+        if re_blacklisted_words.search(title):
+            print(f"\033[32m{'Blacklisted title:':<25}{title}\033[0m")
+            return
+
         # Add the video to the recently played files list
         recently_played_files[video_id] = title
 
@@ -353,6 +420,9 @@ def play_next():
 
     if not video_id:
         return
+
+    if config_file.is_file() and config_file.stat().st_size > 0:
+        load_config()
 
     print(f"\033[33m{'Now playing:':<25}{title}\033[0m")
 

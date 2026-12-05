@@ -30,7 +30,7 @@ if (( ${#missing_dependencies[@]} )); then
     exit 1
 fi
 
-venv="${script_dir}/.appdata"
+venv="$script_dir/.appdata"
 venv_sandboxed="/app/.appdata"
 
 setup_options=(
@@ -54,7 +54,7 @@ setup_options=(
     --dir /app
     --chdir /app
 
-    --bind "${HOME}/.cache/pip" "/pip-cache"
+    --bind "$HOME/.cache/pip" "/pip-cache"
     --bind "$venv" "$venv_sandboxed"
 
     --setenv PIP_CACHE_DIR "/pip-cache"
@@ -101,7 +101,7 @@ if [[ "${1:-}" == "update" ]]; then
 fi
 
 
-mkdir -p "${script_dir}/models"
+mkdir -p "$script_dir/models"
 
 username_voices_file="username_voices.txt"
 
@@ -131,15 +131,15 @@ runtime_options=(
     --dir /app
     --chdir /app
 
-    --ro-bind "/run/user/${UID}/pulse/native" "/run/user/${UID}/pulse/native"
+    --ro-bind "/run/user/$UID/pulse/native" "/run/user/$UID/pulse/native"
     --ro-bind "$venv" "$venv_sandboxed"
-    --ro-bind "${HOME}/.steam/steam/steamapps/common/Team Fortress 2/tf/console.log" "/app/console.log"
-    --ro-bind "${script_dir}/narrator.py" "/app/narrator.py"
-    --ro-bind "${script_dir}/models" "/app/models"
-    --ro-bind "${script_dir}/sounds" "/app/sounds"
-    --bind "${script_dir}/$username_voices_file" "/app/$username_voices_file"
+    --ro-bind "$HOME/.steam/steam/steamapps/common/Team Fortress 2/tf/console.log" "/app/console.log"
+    --ro-bind "$script_dir/narrator.py" "/app/narrator.py"
+    --ro-bind "$script_dir/models" "/app/models"
+    --ro-bind "$script_dir/sounds" "/app/sounds"
+    --bind "$script_dir/$username_voices_file" "/app/$username_voices_file"
 
-    --setenv PULSE_SERVER "unix:/run/user/${UID}/pulse/native"
+    --setenv PULSE_SERVER "unix:/run/user/$UID/pulse/native"
 )
 
 exec bwrap "${runtime_options[@]}" "/usr/bin/bash" -c '
