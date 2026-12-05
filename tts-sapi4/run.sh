@@ -115,7 +115,6 @@ EOF
     setup_options=(
         --new-session
         --die-with-parent
-        --clearenv
         --unshare-user
         --unshare-ipc
         --unshare-pid
