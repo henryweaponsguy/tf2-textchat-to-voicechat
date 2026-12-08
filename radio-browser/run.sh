@@ -3,28 +3,6 @@
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 
-exit_cleanup() {
-    # Terminate the sandbox
-    if [[ -n "${bwrap_pid:-}" ]]; then
-        kill "$bwrap_pid" 2>/dev/null
-        wait "$bwrap_pid" 2>/dev/null
-    fi
-
-    # Remove the virtual speaker and microphone
-    if [[ -f "$virtual_cable_modules" ]]; then
-        while IFS= read -r module; do
-            pactl unload-module "$module"
-        done < "$virtual_cable_modules"
-
-        rm -f "$virtual_cable_modules"
-    fi
-}
-
-
-# Exit cleanly on CTRL+C and system shutdown
-trap exit_cleanup SIGINT SIGTERM EXIT
-
-
 virtual_speaker_name="radio_input"
 virtual_microphone_name="radio_output"
 virtual_cable_modules="/tmp/radio_virtual_cable_modules"
@@ -142,6 +120,19 @@ if [[ "${1:-}" == "update" ]]; then
     exit
 fi
 
+if [[ "${1:-}" == "stop" ]]; then
+    # Remove the virtual speaker and microphone
+    if [[ -f "$virtual_cable_modules" ]]; then
+        while IFS= read -r module; do
+            pactl unload-module "$module"
+        done < "$virtual_cable_modules"
+
+        rm -f "$virtual_cable_modules"
+    fi
+
+    exit
+fi
+
 
 mkdir -p "$script_dir/sounds"
 mkdir -p "$script_dir/queue"
@@ -210,7 +201,7 @@ runtime_options=(
     --setenv PULSE_SERVER "unix:/run/user/$UID/pulse/native"
 )
 
-bwrap "${runtime_options[@]}" "/usr/bin/bash" -c '
+exec bwrap "${runtime_options[@]}" "/usr/bin/bash" -c '
     appdata_dir="$1"
     venv="$appdata_dir/venv"
     source "$venv/bin/activate"
@@ -283,7 +274,4 @@ bwrap "${runtime_options[@]}" "/usr/bin/bash" -c '
         -f "pulse" -name "FFmpeg Filter" -device "virtual_speaker" "FFmpeg Filter" >/dev/null 2>&1 &
 
     "/app/radio.py"
-' _ "$appdata_dir_sandboxed" &
-
-bwrap_pid="$!"
-wait "$bwrap_pid"
+' _ "$appdata_dir_sandboxed"

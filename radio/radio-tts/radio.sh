@@ -31,8 +31,8 @@ trap exit_cleanup SIGINT SIGTERM EXIT
 
 
 # Default config
-recently_played_length=5
-required_vote_count=5
+recently_played_length=7
+required_vote_count=7
 announcements_level=2
 loudness_normalization=1
 console_log="${script_dir}/console.log"
@@ -43,10 +43,10 @@ blacklisted_words=""
 default_config_file="$(cat << 'EOF'
 # The length of the recently played list (-1 to make it infinite).
 # Files in the recently played list cannot be queued again
-recently_played_length=5
+recently_played_length=7
 
 # Required votes to skip the currently playing file
-required_vote_count=5
+required_vote_count=7
 
 # The level of announcements:
 # 2 - all announcements, 1 - disables voting announcements, 0 - no announcements

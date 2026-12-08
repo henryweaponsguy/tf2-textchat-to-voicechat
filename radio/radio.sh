@@ -33,8 +33,8 @@ trap exit_cleanup SIGINT SIGTERM EXIT
 
 
 # Default config
-recently_played_length=5
-required_vote_count=5
+recently_played_length=7
+required_vote_count=7
 interlude_chance=100
 sound_dir="${script_dir}/sounds"
 loudness_normalization=1
@@ -48,10 +48,10 @@ blacklisted_words=""
 default_config_file="$(cat << 'EOF'
 # The length of the recently played list (-1 to make it infinite).
 # Files in the recently played list cannot be queued again
-recently_played_length=5
+recently_played_length=7
 
 # Required votes to skip the currently playing file
-required_vote_count=5
+required_vote_count=7
 
 # Chance of playing a sound cue between files (0-100)
 interlude_chance=100
