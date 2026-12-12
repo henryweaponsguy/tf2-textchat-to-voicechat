@@ -115,7 +115,7 @@ while IFS= read -r line; do
     # Apply rate limiting
     current_time="$(date +%s)"
 
-    if [[ -v 'rate_limiting["$username"]' ]] &&
+    if [[ -v 'rate_limiting[$username]' ]] &&
         (( current_time - rate_limiting["$username"] <= rate_limit )); then
         continue
     fi
