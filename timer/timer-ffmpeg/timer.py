@@ -34,18 +34,22 @@ signal.signal(signal.SIGTERM, exit_cleanup)
 console_log = script_dir / "console.log"
 
 # User blacklist:
-# Example: "John|pablo.gonzales.2007|Engineer Gaming"
-blacklisted_users = ""
+blacklisted_users = {
+    # Example:
+    # "John",
+    # "pablo.gonzales.2007",
+    # "Engineer Gaming",
+}
 
 # Alternatively, a whitelist:
-whitelisted_users = ""
+whitelisted_users = {}
 
 
 timer_thread = None
 
-re_line = re.compile(r"^(\*DEAD\*|\*SPEC\*)?(\(TEAM\))? ?(.+) :   *(?i:!timer) +([0-9]+)")
-re_blacklisted_users = re.compile(rf"{blacklisted_users or '$^'}")
-re_whitelisted_users = re.compile(rf"{whitelisted_users or '.*'}")
+re_line = re.compile(
+    r"^(\*DEAD\*|\*SPEC\*)?(\(TEAM\))? ?(.+) :   *(?i:!timer) +([0-9]+)"
+)
 
 
 with open(console_log, "r") as log:
@@ -76,11 +80,11 @@ with open(console_log, "r") as log:
         duration = matched_line.group(4)
 
         # Remove messages from blacklisted players
-        if re_blacklisted_users.search(username):
+        if username in blacklisted_users:
             continue
 
         # Keep messages only from whitelisted players
-        if not re_whitelisted_users.search(username):
+        if whitelisted_users and username not in whitelisted_users:
             continue
 
         timer_thread = Thread(

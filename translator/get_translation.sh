@@ -100,7 +100,7 @@ EOF
 
     [[ "$language" == "en" ]] && return
 
-    if [[ -v language_codes["$language"] ]]; then
+    if [[ -v 'language_codes[$language]' ]]; then
         language="${language_codes[$language]}"
     fi
 

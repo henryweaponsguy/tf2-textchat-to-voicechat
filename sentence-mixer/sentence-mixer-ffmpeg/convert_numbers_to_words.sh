@@ -91,6 +91,7 @@ get_separated_numbers() {
     echo "${phonetic_chunks[*]}"
 }
 
+
 convert_numbers_to_words() {
     local number="$1"
     local words=( )

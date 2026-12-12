@@ -17,24 +17,45 @@ sound_dir="${script_dir}/sounds"
 console_log="${script_dir}/console.log"
 
 # User blacklist:
-# Example: "John|pablo\.gonzales\.2007|Engineer Gaming"
-blacklisted_users=""
+blacklisted_users=(
+    # Example:
+    # "John"
+    # "pablo.gonzales.2007"
+    # "Engineer Gaming"
+)
 
 # Alternatively, a whitelist:
-whitelisted_users=""
+whitelisted_users=()
 
-# Word blacklist:
-# Example: "nominate|rtv|nextmap"
-blacklisted_words=""
+# Word blacklist (supports regex):
+blacklisted_words=(
+    # Example:
+    # "nominate"
+    # "rtv"
+    # "nextmap"
+)
 
 
 declare -A rate_limiting
 previous_line=""
 
 re_line="^(\*DEAD\*|\*SPEC\*)?(\(TEAM\))? ?(.+) :   *(.+)"
-re_blacklisted_users="${blacklisted_users:-$^}"
-re_whitelisted_users="${whitelisted_users:-.*}"
-re_blacklisted_words="${blacklisted_words:-$^}"
+
+if (( ${#blacklisted_words[@]} )); then
+    re_blacklisted_words="$(IFS='|' printf "%s" "${blacklisted_words[*]}")"
+else
+    re_blacklisted_words="$^"
+fi
+
+declare -A blacklisted_users_set
+for value in "${blacklisted_users[@]}"; do
+    blacklisted_users_set["$value"]=1
+done
+
+declare -A whitelisted_users_set
+for value in "${whitelisted_users[@]}"; do
+    whitelisted_users_set["$value"]=1
+done
 
 
 while IFS= read -r line; do
@@ -48,12 +69,12 @@ while IFS= read -r line; do
     fi
 
     # Remove messages from blacklisted players
-    if [[ "$username" =~ $re_blacklisted_users ]]; then
+    if [[ -v '$blacklisted_users_set[$username]' ]]; then
         continue
     fi
 
     # Keep messages only from whitelisted players
-    if [[ ! "$username" =~ $re_whitelisted_users ]]; then
+    if (( ${#whitelisted_users_set[@]} )) && [[ ! -v '$whitelisted_users_set[$username]' ]]; then
         continue
     fi
 
@@ -94,7 +115,7 @@ while IFS= read -r line; do
     # Apply rate limiting
     current_time="$(date +%s)"
 
-    if [[ -v rate_limiting["$username"] ]] &&
+    if [[ -v 'rate_limiting["$username"]' ]] &&
         (( current_time - rate_limiting["$username"] <= rate_limit )); then
         continue
     fi
@@ -105,4 +126,4 @@ while IFS= read -r line; do
 
     paplay --device=virtual_speaker --client-name=soundboard "$selected_file" >/dev/null 2>&1 &
 # Continuously read the last line of the log as it is updated
-done < <(tail -fn 1 "$console_log")
+done < <(tail -fn 0 "$console_log")
