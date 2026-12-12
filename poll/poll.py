@@ -42,19 +42,31 @@ console_log = script_dir / "console.log"
 text_message_file = script_dir / "message.cfg"
 
 # User blacklist:
-# Example: "John|pablo.gonzales.2007|Engineer Gaming"
-blacklisted_users = ""
+blacklisted_users = {
+    # Example:
+    # "John",
+    # "pablo.gonzales.2007",
+    # "Engineer Gaming",
+}
 
 # Alternatively, a whitelist:
-whitelisted_users = ""
+whitelisted_users = {}
 
-# Word blacklist:
-# Example: "nominate|rtv|nextmap"
-blacklisted_words = ""
+# Word blacklist (supports regex):
+blacklisted_words = {
+    # Example:
+    # "nominate",
+    # "rtv",
+    # "nextmap",
+}
 
 # Whitelist for starting a poll:
-# Example: "John|pablo.gonzales.2007|Engineer Gaming"
-whitelisted_poll_users = ""
+whitelisted_poll_users = {
+    # Example:
+    # "John",
+    # "pablo.gonzales.2007",
+    # "Engineer Gaming",
+}
 
 
 open(text_message_file, "w").close()
@@ -67,13 +79,14 @@ last_text_message_time = None
 re_line = re.compile(r"^(\*DEAD\*|\*SPEC\*)?(\(TEAM\))? ?(.+) :   *(.+)")
 re_command = re.compile(r"^((?i:!poll|yes|no)) *(.+)?")
 re_text_message_signal = re.compile(r"^\[ ?POLL\]")
-re_vote=re.compile(r"^yes|no$")
-re_blacklisted_users = re.compile(rf"{blacklisted_users or '$^'}")
-re_whitelisted_users = re.compile(rf"{whitelisted_users or '.*'}")
-re_whitelisted_poll_users = re.compile(rf"{whitelisted_poll_users or '.*'}")
-re_blacklisted_words = re.compile(rf"{blacklisted_words or '$^'}", re.IGNORECASE)
+re_vote = re.compile(r"^yes|no$")
 re_repetition = re.compile(r"(.{2,})\1{5,}")
-re_allowed_characters = re.compile(r"[^A-Za-z0-9\s!@#$%^&*()\-_=+[\]{};:'\",.<>/?\\|`~]")
+re_allowed_characters = re.compile(
+    r"[^A-Za-z0-9\s!@#$%^&*()\-_=+[\]{};:'\",.<>/?\\|`~]"
+)
+re_blacklisted_words = re.compile(
+    "|".join(blacklisted_words) if blacklisted_words else r"$^", re.IGNORECASE
+)
 
 replacements = [
     (re.compile(r"btw", re.IGNORECASE), "by the way"),
@@ -138,13 +151,19 @@ def start_poll(question):
         send_text_message("[POLL] Nobody has voted.")
     elif yes_count * 2 > total_count:
         play_sound("success")
-        send_text_message(f"[POLL] The majority has voted 'yes' ({yes_count}/{total_count})")
+        send_text_message(
+            f"[POLL] The majority has voted 'yes' ({yes_count}/{total_count})"
+        )
     elif yes_count * 2 == total_count:
         play_sound("failure")
-        send_text_message(f"[POLL] The poll has ended in a draw ({yes_count}/{total_count})")
+        send_text_message(
+            f"[POLL] The poll has ended in a draw ({yes_count}/{total_count})"
+        )
     else:
         play_sound("failure")
-        send_text_message(f"[POLL] The majority has voted 'no' ({yes_count}/{total_count})")
+        send_text_message(
+            f"[POLL] The majority has voted 'no' ({yes_count}/{total_count})"
+        )
 
     vote_list.clear()
 
@@ -173,11 +192,11 @@ with open(console_log, "r", encoding="utf-8", errors="ignore") as log:
         message = matched_line.group(4)
 
         # Remove messages from blacklisted players
-        if re_blacklisted_users.search(username):
+        if username in blacklisted_users:
             continue
 
         # Keep messages only from whitelisted players
-        if not re_whitelisted_users.search(username):
+        if whitelisted_users and username not in whitelisted_users:
             continue
 
         # Clear the old text message
@@ -201,7 +220,9 @@ with open(console_log, "r", encoding="utf-8", errors="ignore") as log:
         command_text = matched_command.group(2)
         matched_vote = re_vote.match(command_name)
 
-        if command_name == "!poll" and re_whitelisted_poll_users.search(line):
+        if command_name == "!poll" and (
+            not whitelisted_poll_users or username in whitelisted_poll_users
+        ):
             # Check if the poll is running
             if poll_thread is None or not poll_thread.is_alive():
                 # Replace certain patterns

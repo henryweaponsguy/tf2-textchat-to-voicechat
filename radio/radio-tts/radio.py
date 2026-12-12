@@ -71,7 +71,7 @@ blacklisted_users=""
 # Alternatively, a whitelist:
 whitelisted_users=""
 
-# Word blacklist:
+# Word blacklist (supports regex):
 # Example: "dQw4w9WgXcQ|dwDns8x3Jb4|Rick Astley|Around the World"
 blacklisted_words=""
 """
@@ -101,13 +101,16 @@ def load_config():
         if value.startswith(('"', "'")) and value[0] == value[-1]:
             value = value[1:-1]
 
+        if not value:
+            continue
+
         path = Path(value)
 
         if path.is_absolute() and path.exists():
             value = path
         elif (script_dir / path).exists():
             value = script_dir / path
-        elif value.isdigit():
+        elif value.lstrip("-").isdigit():
             value = int(value)
         elif value.lower() in ("true", "false"):
             value = value.lower() == "true"
@@ -116,7 +119,7 @@ def load_config():
             globals()[key] = value
 
 
-config_file = script_dir / "radio.cfg"
+config_file = script_dir / "radio.json"
 queue_dir = script_dir / "queue"
 queue_file = queue_dir / "queue.txt"
 download_queue_file = queue_dir / "download_queue.txt"
@@ -215,7 +218,7 @@ def speak_text(text):
 def normalize_audio_dynamic(audio_file, codec, sample_rate, channels):
     # Normalization parameters
     bypass = "0"
-    target = "-16"
+    target = "-27"
     input_gain = "0"
     phase_l = "0"
     phase_r = "0"
@@ -481,7 +484,7 @@ def download_file(video_id, username):
 
         # Remove videos with blacklisted titles
         if re_blacklisted_words.search(title):
-            print(f"\033[32m{'Blacklisted title:':<25}{title}\033[0m")
+            print(f"\033[35m{'Blacklisted title:':<25}{title}\033[0m")
             return
 
         # Download the file
@@ -499,6 +502,8 @@ def download_file(video_id, username):
                 audio_format,
                 "--match-filter",
                 "duration < 1200",
+                "--match-filter",
+                "live_status != is_live & live_status != is_upcoming",
                 "--output",
                 f"{queue_dir}/%(title)s ({video_id}).%(ext)s",
                 "--no-playlist",
@@ -575,17 +580,17 @@ def download_queue():
 
     # Check if the file has been downloaded
     if not audio_file:
-        print(f"\033[32m{'Failed to download:':<25}{video_id}\033[0m")
+        print(f"\033[35m{'Failed to download:':<25}{video_id}\033[0m")
     elif str(audio_file) in queued_files:
-        print(f"\033[32m{'Already in the queue:':<25}{audio_file.stem}\033[0m")
+        print(f"\033[35m{'Already in the queue:':<25}{audio_file.stem}\033[0m")
     # Check if the file has been recently played
     elif str(audio_file) in recently_played_files:
-        print(f"\033[32m{'File recently played:':<25}{audio_file.stem}\033[0m")
+        print(f"\033[35m{'File recently played:':<25}{audio_file.stem}\033[0m")
     else:
         # Queue the file
         with open(queue_file, "a") as file:
             file.write(f"{audio_file}\n")
-        print(f"\033[32m{'Queued:':<25}{audio_file.stem}\033[0m")
+        print(f"\033[35m{'Queued:':<25}{audio_file.stem}\033[0m")
 
         # Add the file to the recently played files list
         recently_played_files.append(str(audio_file))

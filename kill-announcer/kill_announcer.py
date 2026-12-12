@@ -22,9 +22,10 @@ signal.signal(signal.SIGTERM, lambda signum, frame: sys.exit(0))
 
 # Target list:
 kill_messages = {
-    # Example: "John": ["John is gone!", "John died. Shit happens."],
-    # Example: "pablo.gonzales.2007": ["pablo is down!", "pablo got owned!"],
-    # Example: "Engineer Gaming": ["the grease monkey bites the dust!"],
+    # Example:
+    # "John": ["John is gone!", "John died. Shit happens."],
+    # "pablo.gonzales.2007": ["pablo is down!", "pablo got owned!"],
+    # "Engineer Gaming": ["the grease monkey bites the dust!"],
 }
 
 # Add '-condebug' to TF2's launch parameters.

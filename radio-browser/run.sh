@@ -137,7 +137,7 @@ fi
 mkdir -p "$script_dir/sounds"
 mkdir -p "$script_dir/queue"
 
-touch "$script_dir/radio.cfg"
+touch "$script_dir/radio.json"
 
 if [[ ! -f "$virtual_cable_modules" ]]; then
     touch "$virtual_cable_modules"
@@ -194,7 +194,7 @@ runtime_options=(
     --bind "$HOME/.steam/steam/steamapps/common/Team Fortress 2/tf/cfg/overrides/message.cfg" "/app/message.cfg"
     --ro-bind "$script_dir/index.html" "/app/index.html"
     --ro-bind "$script_dir/radio.py" "/app/radio.py"
-    --bind "$script_dir/radio.cfg" "/app/radio.cfg"
+    --bind "$script_dir/radio.json" "/app/radio.json"
     --ro-bind "$script_dir/sounds" "/app/sounds"
     --bind "$script_dir/queue" "/app/queue"
 
@@ -207,7 +207,7 @@ exec bwrap "${runtime_options[@]}" "/usr/bin/bash" -c '
     source "$venv/bin/activate"
 
     bypass="0"
-    target="-32"
+    target="-27"
     input_gain="0"
     phase_l="0"
     phase_r="0"
@@ -269,9 +269,9 @@ exec bwrap "${runtime_options[@]}" "/usr/bin/bash" -c '
     brickwall_release="75"
 
     ffmpeg \
-        -f "pulse" -name "FFmpeg Filter" -i "radio_output" \
+        -f "pulse" -name "Radio Input" -i "radio_output" \
         -af "ladspa=file=/usr/lib/ladspa/master_me-ladspa.so:plugin=master_me:controls=$bypass|$target|$input_gain|$phase_l|$phase_r|$mono|$dc_blocker|$stereo_correct|$gate_bypass|$gate_threshold|$gate_attack|$gate_hold|$gate_release|$eq_bypass|$eq_highpass_freq|$eq_tilt_gain|$eq_side_gain|$eq_side_freq|$eq_side_bandwidth|$leveler_bypass|$leveler_speed|$leveler_brake_threshold|$leveler_max_plus|$leveler_max_minus|$kneecomp_bypass|$kneecomp_strength|$kneecomp_threshold|$kneecomp_attack|$kneecomp_release|$kneecomp_knee|$kneecomp_link|$kneecomp_fffb|$kneecomp_makeup|$kneecomp_drywet|$mscomp_bypass|$low_strength|$low_threshold|$low_attack|$low_release|$low_knee|$low_link|$low_crossover|$high_strength|$high_threshold|$high_attack|$high_release|$high_knee|$high_link|$high_crossover|$makeup|$limiter_bypass|$limiter_strength|$limiter_threshold|$limiter_attack|$limiter_release|$limiter_knee|$limiter_fffb|$limiter_makeup|$brickwall_bypass|$brickwall_ceiling|$brickwall_release" \
-        -f "pulse" -name "FFmpeg Filter" -device "virtual_speaker" "FFmpeg Filter" >/dev/null 2>&1 &
+        -f "pulse" -name "Radio Output" -device "virtual_speaker" "Radio Output" >/dev/null 2>&1 &
 
     "/app/radio.py"
 ' _ "$appdata_dir_sandboxed"

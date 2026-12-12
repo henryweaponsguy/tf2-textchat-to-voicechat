@@ -42,19 +42,31 @@ sound_dir="${script_dir}/sounds"
 console_log="${script_dir}/console.log"
 
 # User blacklist:
-# Example: "John|pablo\.gonzales\.2007|Engineer Gaming"
-blacklisted_users=""
+blacklisted_users=(
+    # Example:
+    # "John"
+    # "pablo.gonzales.2007"
+    # "Engineer Gaming"
+)
 
 # Alternatively, a whitelist:
-whitelisted_users=""
+whitelisted_users=()
 
-# Word blacklist:
-# Example: "nominate|rtv|nextmap"
-blacklisted_words=""
+# Word blacklist (supports regex):
+blacklisted_words=(
+    # Example:
+    # "nominate"
+    # "rtv"
+    # "nextmap"
+)
 
 # Whitelist for starting a poll:
-# Example: "John|pablo\.gonzales\.2007|Engineer Gaming"
-whitelisted_poll_users=""
+whitelisted_poll_users=(
+    # Example:
+    # "John"
+    # "pablo.gonzales.2007"
+    # "Engineer Gaming"
+)
 
 
 poll_pid_file="/tmp/poll.pid"
@@ -70,11 +82,28 @@ re_line="^(\*DEAD\*|\*SPEC\*)?(\(TEAM\))? ?(.+) :   *(.+)"
 re_command=("^(![pP][oO][lL][lL]|[yY][eE][sS]|[nN][oO]) *(.+)?")
 re_text_message_signal=("^\[ ?POLL\]")
 re_vote="^yes|no$"
-re_blacklisted_users="${blacklisted_users:-$^}"
-re_whitelisted_users="${whitelisted_users:-.*}"
-re_whitelisted_poll_users="${whitelisted_poll_users:-.*}"
-re_blacklisted_words="${blacklisted_words:-$^}"
 re_repetition="(.{2,})\1{5,}"
+
+if (( ${#blacklisted_words[@]} )); then
+    re_blacklisted_words="$(IFS='|' printf "%s" "${blacklisted_words[*]}")"
+else
+    re_blacklisted_words="$^"
+fi
+
+declare -A blacklisted_users_set
+for value in "${blacklisted_users[@]}"; do
+    blacklisted_users_set["$value"]=1
+done
+
+declare -A whitelisted_users_set
+for value in "${whitelisted_users[@]}"; do
+    whitelisted_users_set["$value"]=1
+done
+
+declare -A whitelisted_poll_users_set
+for value in "${whitelisted_poll_users[@]}"; do
+    whitelisted_poll_users_set["$value"]=1
+done
 
 replacements=(
     -e "s/btw/by the way/gI"
@@ -92,14 +121,17 @@ send_text_message() {
     last_text_message_time="$(date +%s)"
 }
 
+
 clear_text_message() {
     > "$text_message_file"
     last_text_message_time=""
 }
 
+
 play_sound() {
     paplay --device=virtual_speaker --client-name=poll "$sound_dir/${1}.wav" >/dev/null 2>&1
 }
+
 
 start_poll() {
     touch "$poll_running_state_file"
@@ -157,12 +189,12 @@ while IFS= read -r line; do
     fi
 
     # Remove messages from blacklisted players
-    if [[ "$username" =~ $re_blacklisted_users ]]; then
+    if [[ -v '$blacklisted_users_set[$username]' ]]; then
         continue
     fi
 
     # Keep messages only from whitelisted players
-    if [[ ! "$username" =~ $re_whitelisted_users ]]; then
+    if (( ${#whitelisted_users_set[@]} )) && [[ ! -v '$whitelisted_users_set[$username]' ]]; then
         continue
     fi
 
@@ -190,7 +222,7 @@ while IFS= read -r line; do
         continue
     fi
 
-    if [[ "$command_name" == '!poll' ]] && [[ "$username" =~ $re_whitelisted_poll_users ]]; then
+    if [[ "$command_name" == '!poll' ]] && { (( ! ${#whitelisted_poll_users_set[@]} )) || [[ -v '$whitelisted_poll_users_set[$username]' ]] }; then
         # Check if the poll is running
         if [[ ! -e "$poll_running_state_file" ]]; then
             # Replace certain patterns
@@ -217,11 +249,11 @@ while IFS= read -r line; do
         # Check if the poll is open
         if [[ -e "$poll_open_state_file" ]]; then
             # Check if the user has not voted yet
-            if [[ ! -v vote_list["$username"] ]]; then
+            if [[ ! -v 'vote_list[$username]' ]]; then
                 vote_list["$username"]="$vote"
                 play_sound "$vote" &
             fi
         fi
     fi
 # Continuously read the last line of the log as it is updated
-done < <(tail -fn 1 "$console_log")
+done < <(tail -fn 0 "$console_log")

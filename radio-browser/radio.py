@@ -68,7 +68,7 @@ blacklisted_users=""
 # Alternatively, a whitelist:
 whitelisted_users=""
 
-# Word blacklist:
+# Word blacklist (supports regex):
 # Example: "dQw4w9WgXcQ|dwDns8x3Jb4|Rick Astley|Around the World"
 blacklisted_words=""
 """
@@ -100,13 +100,16 @@ def load_config():
         if value.startswith(('"', "'")) and value[0] == value[-1]:
             value = value[1:-1]
 
+        if not value:
+            continue
+
         path = Path(value)
 
         if path.is_absolute() and path.exists():
             value = path
         elif (script_dir / path).exists():
             value = script_dir / path
-        elif value.isdigit():
+        elif value.lstrip("-").isdigit():
             value = int(value)
         elif value.lower() in ("true", "false"):
             value = value.lower() == "true"
@@ -115,7 +118,7 @@ def load_config():
             globals()[key] = value
 
 
-config_file = script_dir / "radio.cfg"
+config_file = script_dir / "radio.json"
 queue_dir = script_dir / "queue"
 queue_file = queue_dir / "queue.txt"
 recently_played_file = queue_dir / "recently_played.txt"
@@ -143,7 +146,6 @@ current_video = None
 voting_open = False
 vote_list = set()
 last_text_message_time = None
-
 re_line = re.compile(r"^(\*DEAD\*|\*SPEC\*)?(\(TEAM\))? ?(.+) :   *(.+)")
 re_command = re.compile(r"^(?i:(!queue|!skip)) *(.+)?")
 re_text_message_signal = re.compile(r"^\[ ?RADIO\]")
@@ -324,8 +326,19 @@ def add_to_queue(video_id):
             )
 
             video_info = json.loads(yt_dlp_output.stdout)
+
             title = video_info["title"]
             channel = video_info["channel"]
+
+            if video_info["duration"] > 1200:
+                print(f"\033[32m{'Video too long:':<25}{title}\033[0m")
+                return
+
+            live_status = info.get("live_status")
+
+            if live_status == "is_live" or live_status == "is_upcoming":
+                print(f"\033[32m{'Livestream skipped:':<25}{title}\033[0m")
+                return
         except json.JSONDecodeError:
             print(f"\033[31m{'yt-dlp error:':<25}{yt_dlp_output.stderr}\033[0m")
             return
@@ -517,7 +530,6 @@ with open(console_log, "r", encoding="utf-8", errors="ignore") as log:
         matched_line = re_line.match(line)
         if not matched_line:
             continue
-
         # Extract the username and the message
         username = matched_line.group(3)
         message = matched_line.group(4)
@@ -528,6 +540,7 @@ with open(console_log, "r", encoding="utf-8", errors="ignore") as log:
 
         # Keep messages only from whitelisted players
         if not re_whitelisted_users.search(username):
+            print(line)
             continue
 
         # Clear the old text message

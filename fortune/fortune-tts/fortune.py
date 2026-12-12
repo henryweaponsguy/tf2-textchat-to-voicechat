@@ -42,11 +42,15 @@ fortune_file = script_dir / "fortunes.txt"
 console_log = script_dir / "console.log"
 
 # User blacklist:
-# Example: "John|pablo.gonzales.2007|Engineer Gaming"
-blacklisted_users = ""
+blacklisted_users = {
+    # Example:
+    # "John",
+    # "pablo.gonzales.2007",
+    # "Engineer Gaming",
+}
 
 # Alternatively, a whitelist:
-whitelisted_users = ""
+whitelisted_users = {}
 
 
 piper_server = "http://127.0.0.1:5000/synthesize"
@@ -55,8 +59,6 @@ rate_limiting = {}
 
 re_line = re.compile(r"^(\*DEAD\*|\*SPEC\*)?(\(TEAM\))? ?(.+) :   *(.+)")
 re_command = re.compile(r"^((?i:!fortune))")
-re_blacklisted_users = re.compile(rf"{blacklisted_users or '$^'}")
-re_whitelisted_users = re.compile(rf"{whitelisted_users or '.*'}")
 
 
 def speak_text(text):
@@ -128,11 +130,11 @@ with open(console_log, "r", encoding="utf-8", errors="ignore") as log:
         message = matched_line.group(4)
 
         # Remove messages from blacklisted players
-        if re_blacklisted_users.search(username):
+        if username in blacklisted_users:
             continue
 
         # Keep messages only from whitelisted players
-        if not re_whitelisted_users.search(username):
+        if whitelisted_users and username not in whitelisted_users:
             continue
 
         # Search for messages containing a command

@@ -5,9 +5,10 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # Target list:
 declare -A kill_messages=(
-    # Example: ["John"]="John is gone!|John died. Shit happens."
-    # Example: ["pablo.gonzales.2007"]="pablo is down!|pablo got owned!"
-    # Example: ["Engineer Gaming"]="the grease monkey bites the dust!"
+    # Example:
+    # ["John"]="John is gone!|John died. Shit happens."
+    # ["pablo.gonzales.2007"]="pablo is down!|pablo got owned!"
+    # ["Engineer Gaming"]="the grease monkey bites the dust!"
 )
 
 # Add '-condebug' to TF2's launch parameters.
@@ -52,11 +53,13 @@ while IFS= read -r line; do
         continue
     fi
 
-    if [[ -v kill_messages["$username"] ]]; then
-        IFS="|" read -ra user_messages <<< "${kill_messages[$username]}"
-        kill_message="${user_messages[RANDOM % ${#user_messages[@]}]}"
-
-        speak_text "$kill_message" &
+    if [[ ! -v 'kill_messages[$username]' ]]; then
+        continue
     fi
+
+    IFS="|" read -ra user_messages <<< "${kill_messages[$username]}"
+    kill_message="${user_messages[RANDOM % ${#user_messages[@]}]}"
+
+    speak_text "$kill_message" &
 # Continuously read the last line of the log as it is updated
-done < <(tail -fn 1 "$console_log")
+done < <(tail -fn 0 "$console_log")

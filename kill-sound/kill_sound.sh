@@ -7,9 +7,10 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # Target list:
 declare -A user_directories=(
-    # Example: ["John"]="john"
-    # Example: ["pablo.gonzales.2007"]="pablo"
-    # Example: ["Engineer Gaming"]="engineer gaming"
+    # Example:
+    # ["John"]="john"
+    # ["pablo.gonzales.2007"]="pablo"
+    # ["Engineer Gaming"]="engineer gaming"
 )
 
 # Kill sounds directory
@@ -36,7 +37,7 @@ while IFS= read -r line; do
         continue
     fi
 
-    if [[ ! -v user_directories["$username"] ]]; then
+    if [[ ! -v 'user_directories[$username]' ]]; then
         continue
     fi
 
@@ -52,4 +53,4 @@ while IFS= read -r line; do
         paplay --device=virtual_speaker --client-name=soundboard "$selected_file" >/dev/null 2>&1 &
     fi
 # Continuously read the last line of the log as it is updated
-done < <(tail -fn 1 "$console_log")
+done < <(tail -fn 0 "$console_log")

@@ -116,7 +116,7 @@ fi
 mkdir -p "$script_dir/sounds"
 mkdir -p "$script_dir/queue"
 
-touch "$script_dir/radio.cfg"
+touch "$script_dir/radio.json"
 
 runtime_options=(
     --new-session
@@ -150,7 +150,7 @@ runtime_options=(
     --ro-bind "$HOME/.steam/steam/steamapps/common/Team Fortress 2/tf/console.log" "/app/console.log"
     --bind "$HOME/.steam/steam/steamapps/common/Team Fortress 2/tf/cfg/overrides/message.cfg" "/app/message.cfg"
     --ro-bind "$script_dir/radio.py" "/app/radio.py"
-    --bind "$script_dir/radio.cfg" "/app/radio.cfg"
+    --bind "$script_dir/radio.json" "/app/radio.json"
     --ro-bind "$script_dir/sounds" "/app/sounds"
     --bind "$script_dir/queue" "/app/queue"
 

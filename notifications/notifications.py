@@ -25,24 +25,32 @@ sound_dir = script_dir / "sounds"
 console_log = script_dir / "console.log"
 
 # User blacklist:
-# Example: "John|pablo.gonzales.2007|Engineer Gaming"
-blacklisted_users = ""
+blacklisted_users = {
+    # Example:
+    # "John",
+    # "pablo.gonzales.2007",
+    # "Engineer Gaming",
+}
 
 # Alternatively, a whitelist:
-whitelisted_users = ""
+whitelisted_users = {}
 
-# Word whitelist:
-# Example: "your_username|help|afk"
-whitelisted_words = ""
+# Word whitelist (supports regex):
+whitelisted_words = {
+    # Example:
+    # "your_username",
+    # "helo",
+    # "afk",
+}
 
 
 player_process = None
 previous_line = None
 
 re_line = re.compile(r"^(\*DEAD\*|\*SPEC\*)?(\(TEAM\))? ?(.+) :   *(.+)?")
-re_blacklisted_users = re.compile(rf"{blacklisted_users or '$^'}")
-re_whitelisted_users = re.compile(rf"{whitelisted_users or '.*'}")
-re_whitelisted_words = re.compile(rf"{whitelisted_words or '.*'}", re.IGNORECASE)
+re_whitelisted_words = re.compile(
+    "|".join(whitelisted_words) if whitelisted_words else r".*", re.IGNORECASE
+)
 
 
 with open(console_log, "r", encoding="utf-8", errors="ignore") as log:
@@ -73,11 +81,11 @@ with open(console_log, "r", encoding="utf-8", errors="ignore") as log:
         message = matched_line.group(4)
 
         # Remove messages from blacklisted players
-        if re_blacklisted_users.search(username):
+        if username in blacklisted_users:
             continue
 
         # Keep messages only from whitelisted players
-        if not re_whitelisted_users.search(username):
+        if whitelisted_users and username not in whitelisted_users:
             continue
 
         # Remove duplicate messages

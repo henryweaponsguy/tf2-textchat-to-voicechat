@@ -27,15 +27,23 @@ voices=(
 console_log="${script_dir}/console.log"
 
 # User blacklist:
-# Example: "John|pablo\.gonzales\.2007|Engineer Gaming"
-blacklisted_users=""
+blacklisted_users=(
+    # Example:
+    # "John"
+    # "pablo.gonzales.2007"
+    # "Engineer Gaming"
+)
 
 # Alternatively, a whitelist:
-whitelisted_users=""
+whitelisted_users=()
 
-# Word blacklist:
-# Example: "nominate|rtv|nextmap"
-blacklisted_words=""
+# Word blacklist (supports regex):
+blacklisted_words=(
+    # Example:
+    # "nominate"
+    # "rtv"
+    # "nextmap"
+)
 
 
 username_voices_file="${script_dir}/username_voices.txt"
@@ -47,10 +55,23 @@ piper_server="http://127.0.0.1:5000/synthesize"
 previous_line=""
 
 re_line="^(\*DEAD\*|\*SPEC\*)?(\(TEAM\))? ?(.+) :   *(.+)"
-re_blacklisted_users="${blacklisted_users:-$^}"
-re_whitelisted_users="${whitelisted_users:-.*}"
-re_blacklisted_words="${blacklisted_words:-$^}"
 re_repetition="(.{2,})\1{5,}"
+
+if (( ${#blacklisted_words[@]} )); then
+    re_blacklisted_words="$(IFS='|' printf "%s" "${blacklisted_words[*]}")"
+else
+    re_blacklisted_words="$^"
+fi
+
+declare -A blacklisted_users_set
+for value in "${blacklisted_users[@]}"; do
+    blacklisted_users_set["$value"]=1
+done
+
+declare -A whitelisted_users_set
+for value in "${whitelisted_users[@]}"; do
+    whitelisted_users_set["$value"]=1
+done
 
 replacements=(
     -e "s/btw/by the way/gI"
@@ -70,12 +91,12 @@ while IFS= read -r line; do
     fi
 
     # Remove messages from blacklisted players
-    if [[ "$username" =~ $re_blacklisted_users ]]; then
+    if [[ -v '$blacklisted_users_set[$username]' ]]; then
         continue
     fi
 
     # Keep messages only from whitelisted players
-    if [[ ! "$username" =~ $re_whitelisted_users ]]; then
+    if (( ${#whitelisted_users_set[@]} )) && [[ ! -v '$whitelisted_users_set[$username]' ]]; then
         continue
     fi
 
@@ -191,4 +212,4 @@ EOF
         rm -f "$audio_file"
     ) &
 # Continuously read the last line of the log as it is updated
-done < <(tail -fn 1 "$console_log")
+done < <(tail -fn 0 "$console_log")

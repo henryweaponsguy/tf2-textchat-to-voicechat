@@ -19,9 +19,10 @@ signal.signal(signal.SIGTERM, lambda signum, frame: sys.exit(0))
 
 # Target list:
 user_directories = {
-    # Example: "John": "john",
-    # Example: "pablo.gonzales.2007": "pablo",
-    # Example: "Engineer Gaming": "engineer gaming",
+    # Example:
+    # "John": "john",
+    # "pablo.gonzales.2007": "pablo",
+    # "Engineer Gaming": "engineer gaming",
 }
 
 # Kill sounds directory

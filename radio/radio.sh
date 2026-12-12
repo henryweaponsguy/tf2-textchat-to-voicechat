@@ -79,7 +79,7 @@ blacklisted_users=""
 # Alternatively, a whitelist:
 whitelisted_users=""
 
-# Word blacklist:
+# Word blacklist (supports regex):
 # Example: "dQw4w9WgXcQ|dwDns8x3Jb4|Rick Astley|Around the World"
 blacklisted_words=""
 EOF
@@ -100,6 +100,10 @@ load_config() {
             value="${value:1:-1}"
         fi
 
+        if [[ -z "$value" ]]; then
+            continue
+        fi
+
         if [[ -e "$script_dir/$value" ]]; then
             value="$script_dir/$value"
         fi
@@ -113,7 +117,7 @@ load_config() {
 paplay_pid_file="/tmp/paplay.pid"
 queue_pid_file="/tmp/queue.pid"
 download_queue_pid_file="/tmp/downloader.pid"
-config_file="${script_dir}/radio.cfg"
+config_file="${script_dir}/radio.json"
 queue_dir="${script_dir}/queue"
 queue_file="${queue_dir}/queue.txt"
 download_queue_file="${queue_dir}/download_queue.txt"
@@ -163,10 +167,12 @@ send_text_message() {
     last_text_message_time="$(date +%s)"
 }
 
+
 clear_text_message() {
     > "$text_message_file"
     last_text_message_time=""
 }
+
 
 play_sound() {
     local sound="$1"
@@ -188,6 +194,7 @@ play_sound() {
     paplay --device=virtual_speaker --client-name=soundboard "$selected_file" >/dev/null 2>&1
 }
 
+
 normalize_audio_dynamic() {
     local audio_file="$1"
     local codec="$2"
@@ -196,7 +203,7 @@ normalize_audio_dynamic() {
 
     # Normalization parameters
     bypass="0"
-    target="-32"
+    target="-27"
     input_gain="0"
     phase_l="0"
     phase_r="0"
@@ -273,6 +280,7 @@ normalize_audio_dynamic() {
         "$temp_file" \
     && mv "$temp_file" "$audio_file"
 }
+
 
 normalize_audio_lufs() {
     local audio_file="$1"
@@ -360,8 +368,8 @@ normalize_audio_lufs() {
             && mv "$temp_file" "$audio_file"
         fi
     fi
-
 }
+
 
 download_file() {
     local video_id="$1"
@@ -424,6 +432,7 @@ download_file() {
             --extract-audio \
             --audio-format="$audio_format" \
             --match-filter "duration < 1200" \
+            --match-filter "live_status != is_live & live_status != is_upcoming" \
             -o "$queue_dir/%(title)s ($video_id).%(ext)s" \
             --no-playlist \
             --quiet \
@@ -464,6 +473,7 @@ download_file() {
     printf "%s" "$audio_file"
 }
 
+
 download_queue() {
     local video_id username
     IFS=$'\t' read -r video_id username < "$download_queue_file"
@@ -474,17 +484,17 @@ download_queue() {
 
     # Check if the file has been downloaded
     if [[ -z "$audio_file" ]]; then
-        printf "\033[32m%-25s%s\033[0m\n" "Failed to download:" "$video_id" >&2
+        printf "\033[35m%-25s%s\033[0m\n" "Failed to download:" "$video_id" >&2
     # Check if the file is queued already
     elif grep -Fxq "$audio_file" "$queue_file"; then
-        printf "\033[32m%-25s%s\033[0m\n" "Already in the queue:" "$audio_file_stem" >&2
+        printf "\033[35m%-25s%s\033[0m\n" "Already in the queue:" "$audio_file_stem" >&2
     # Check if the file has been recently played
     elif grep -Fxq "$audio_file" "$recently_played_file"; then
-        printf "\033[32m%-25s%s\033[0m\n" "File recently played:" "$audio_file_stem" >&2
+        printf "\033[35m%-25s%s\033[0m\n" "File recently played:" "$audio_file_stem" >&2
     else
         # Queue the file
         printf "%s\n" "$audio_file" >> "$queue_file"
-        printf "\033[32m%-25s%s\033[0m\n" "Queued:" "$audio_file_stem" >&2
+        printf "\033[35m%-25s%s\033[0m\n" "Queued:" "$audio_file_stem" >&2
 
         # Add the file to the recently played files list
         printf "%s\n" "$audio_file" >> "$recently_played_file"
@@ -498,6 +508,7 @@ download_queue() {
     # Remove the current file from the download queue file
     tail -n +2 "$download_queue_file" > "$download_queue_file.tmp" && cat "$download_queue_file.tmp" > "$download_queue_file" && rm "$download_queue_file.tmp"
 }
+
 
 play_queue() {
     local audio_file=$(head -n 1 "$queue_file")
@@ -551,12 +562,14 @@ play_queue() {
     fi
 }
 
+
 skip_current() {
     local paplay_pid=$(cat "$paplay_pid_file" 2>/dev/null)
     if [[ -n "$paplay_pid" ]]; then
         kill "$paplay_pid" 2>/dev/null
     fi
 }
+
 
 start_download_queue() {
     while true; do
@@ -567,6 +580,7 @@ start_download_queue() {
         inotifywait -e modify "$download_queue_file" >/dev/null 2>&1
     done
 }
+
 
 start_queue() {
     trap '
@@ -654,7 +668,7 @@ while IFS= read -r line; do
         # Check if there is a file playing
         if [[ -e "$voting_open_state_file" ]]; then
             # Check if the user has not voted yet
-            if [[ ! -v vote_list["$username"] ]]; then
+            if [[ ! -v 'vote_list[$username]' ]]; then
                 vote_list["$username"]="$vote"
 
                 remaining_vote_count=$(( required_vote_count - ${#vote_list[@]} ))
@@ -677,4 +691,4 @@ while IFS= read -r line; do
         fi
     fi
 # Continuously read the last line of the log as it is updated
-done < <(tail -fn 1 "$console_log")
+done < <(tail -fn 0 "$console_log")

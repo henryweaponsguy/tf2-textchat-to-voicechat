@@ -14,24 +14,45 @@ sound_dir="${script_dir}/sounds"
 console_log="${script_dir}/console.log"
 
 # User blacklist:
-# Example: "John|pablo\.gonzales\.2007|Engineer Gaming"
-blacklisted_users=""
+blacklisted_users=(
+    # Example:
+    # "John"
+    # "pablo.gonzales.2007"
+    # "Engineer Gaming"
+)
 
 # Alternatively, a whitelist:
-whitelisted_users=""
+whitelisted_users=()
 
-# Word whitelist:
-# Example: "your_username|help|afk"
-whitelisted_words=""
+# Word whitelist (supports regex):
+whitelisted_words=(
+    # Example:
+    # "your_username"
+    # "helo"
+    # "afk"
+)
 
 
 player_process=""
 previous_line=""
 
 re_line="^(\*DEAD\*|\*SPEC\*)?(\(TEAM\))? ?(.+) :  "
-re_blacklisted_users="${blacklisted_users:-$^}"
-re_whitelisted_users="${whitelisted_users:-.*}"
-re_whitelisted_words="${whitelisted_words:-.*}"
+
+if (( ${#whitelisted_words[@]} )); then
+    re_whitelisted_words="$(IFS='|' printf "%s" "${whitelisted_words[*]}")"
+else
+    re_whitelisted_words=".*"
+fi
+
+declare -A blacklisted_users_set
+for value in "${blacklisted_users[@]}"; do
+    blacklisted_users_set["$value"]=1
+done
+
+declare -A whitelisted_users_set
+for value in "${whitelisted_users[@]}"; do
+    whitelisted_users_set["$value"]=1
+done
 
 
 while IFS= read -r line; do
@@ -50,12 +71,12 @@ while IFS= read -r line; do
     fi
 
     # Remove messages from blacklisted players
-    if [[ "$username" =~ $re_blacklisted_users ]]; then
+    if [[ -v '$blacklisted_users_set[$username]' ]]; then
         continue
     fi
 
     # Keep messages only from whitelisted players
-    if [[ ! "$username" =~ $re_whitelisted_users ]]; then
+    if (( ${#whitelisted_users_set[@]} )) && [[ ! -v '$whitelisted_users_set[$username]' ]]; then
         continue
     fi
 
@@ -81,4 +102,4 @@ while IFS= read -r line; do
         player_process="$!"
     fi
 # Continuously read the last line of the log as it is updated
-done < <(tail -fn 1 "$console_log")
+done < <(tail -fn 0 "$console_log")

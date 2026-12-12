@@ -28,15 +28,15 @@ console_log="${script_dir}/console.log"
 text_message_file="${script_dir}/message.cfg"
 
 # User blacklist:
-# Example: "John|pablo\.gonzales\.2007|Engineer Gaming"
-blacklisted_users=""
+blacklisted_users=(
+    # Example:
+    # "John"
+    # "pablo.gonzales.2007"
+    # "Engineer Gaming"
+)
 
 # Alternatively, a whitelist:
-whitelisted_users=""
-
-# Word blacklist:
-# Example: "nominate|rtv|nextmap"
-blacklisted_words=""
+whitelisted_users=()
 
 
 > "$text_message_file"
@@ -46,8 +46,16 @@ last_text_message_time=""
 re_line="^(\*DEAD\*|\*SPEC\*)?(\(TEAM\))? ?(.+) :   *(.+)"
 re_command=("^(![fF][oO][rR][tT][uU][nN][eE])")
 re_text_message_signal=("^\[ ?FORTUNE\]")
-re_blacklisted_users="${blacklisted_users:-$^}"
-re_whitelisted_users="${whitelisted_users:-.*}"
+
+declare -A blacklisted_users_set
+for value in "${blacklisted_users[@]}"; do
+    blacklisted_users_set["$value"]=1
+done
+
+declare -A whitelisted_users_set
+for value in "${whitelisted_users[@]}"; do
+    whitelisted_users_set["$value"]=1
+done
 
 
 send_text_message() {
@@ -58,6 +66,7 @@ send_text_message() {
 
     last_text_message_time="$(date +%s)"
 }
+
 
 clear_text_message() {
     > "$text_message_file"
@@ -76,12 +85,12 @@ while IFS= read -r line; do
     fi
 
     # Remove messages from blacklisted players
-    if [[ "$username" =~ $re_blacklisted_users ]]; then
+    if [[ -v '$blacklisted_users_set[$username]' ]]; then
         continue
     fi
 
     # Keep messages only from whitelisted players
-    if [[ ! "$username" =~ $re_whitelisted_users ]]; then
+    if (( ${#whitelisted_users_set[@]} )) && [[ ! -v '$whitelisted_users_set[$username]' ]]; then
         continue
     fi
 
@@ -107,4 +116,4 @@ while IFS= read -r line; do
 
     send_text_message "[FORTUNE] $selected_fortune"
 # Continuously read the last line of the log as it is updated
-done < <(tail -fn 1 "$console_log")
+done < <(tail -fn 0 "$console_log")

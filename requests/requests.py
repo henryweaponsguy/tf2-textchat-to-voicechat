@@ -22,23 +22,32 @@ signal.signal(signal.SIGTERM, lambda signum, frame: sys.exit(0))
 console_log = script_dir / "console.log"
 
 # User blacklist:
-# Example: "John|pablo.gonzales.2007|Engineer Gaming"
-blacklisted_users = ""
+blacklisted_users = {
+    # Example:
+    # "John",
+    # "pablo.gonzales.2007",
+    # "Engineer Gaming",
+}
 
 # Alternatively, a whitelist:
-whitelisted_users = ""
+whitelisted_users = {}
 
-# Word blacklist:
-# Example: "dQw4w9WgXcQ|dwDns8x3Jb4|ZZ5LpwO-An4"
-blacklisted_words = ""
+# Word blacklist (supports regex):
+blacklisted_words = {
+    # Example:
+    # "dQw4w9WgXcQ",
+    # "dwDns8x3Jb4",
+    # "Rick Astley",
+    # "Around the World",
+}
 
 
 re_line = re.compile(r"^(\*DEAD\*|\*SPEC\*)?(\(TEAM\))? ?(.+) :   *(?i:!request) +(.+)")
-re_blacklisted_users = re.compile(rf"{blacklisted_users or '$^'}")
-re_whitelisted_users = re.compile(rf"{whitelisted_users or '.*'}")
-re_blacklisted_words = re.compile(rf"{blacklisted_words or '$^'}", re.IGNORECASE)
 re_url = re.compile(
     r"(https?://)?(www\.)?(youtube\.com/watch\?v=|youtu\.be/)([A-Za-z0-9_-]+)"
+)
+re_blacklisted_words = re.compile(
+    "|".join(blacklisted_words) if blacklisted_words else r"$^", re.IGNORECASE
 )
 
 
@@ -66,11 +75,11 @@ with open(console_log, "r", encoding="utf-8", errors="ignore") as log:
         message = matched_line.group(4)
 
         # Remove messages from blacklisted players
-        if re_blacklisted_users.search(username):
+        if username in blacklisted_users:
             continue
 
         # Keep messages only from whitelisted players
-        if not re_whitelisted_users.search(username):
+        if whitelisted_users and username not in whitelisted_users:
             continue
 
         # Remove messages with blacklisted words

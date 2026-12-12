@@ -68,7 +68,7 @@ blacklisted_users=""
 # Alternatively, a whitelist:
 whitelisted_users=""
 
-# Word blacklist:
+# Word blacklist (supports regex):
 # Example: "dQw4w9WgXcQ|dwDns8x3Jb4|Rick Astley|Around the World"
 blacklisted_words=""
 """
@@ -98,13 +98,16 @@ def load_config():
         if value.startswith(('"', "'")) and value[0] == value[-1]:
             value = value[1:-1]
 
+        if not value:
+            continue
+
         path = Path(value)
 
         if path.is_absolute() and path.exists():
             value = path
         elif (script_dir / path).exists():
             value = script_dir / path
-        elif value.isdigit():
+        elif value.lstrip("-").isdigit():
             value = int(value)
         elif value.lower() in ("true", "false"):
             value = value.lower() == "true"
@@ -113,7 +116,7 @@ def load_config():
             globals()[key] = value
 
 
-config_file = script_dir / "radio.cfg"
+config_file = script_dir / "radio.json"
 queue_dir = script_dir / "queue"
 queue_file = queue_dir / "queue.txt"
 recently_played_file = queue_dir / "recently_played.txt"
@@ -324,8 +327,19 @@ def add_to_queue(video_id):
             )
 
             video_info = json.loads(yt_dlp_output.stdout)
+
             title = video_info["title"]
             channel = video_info["channel"]
+
+            if video_info["duration"] > 1200:
+                print(f"\033[32m{'Video too long:':<25}{title}\033[0m")
+                return
+
+            live_status = info.get("live_status")
+
+            if live_status == "is_live" or live_status == "is_upcoming":
+                print(f"\033[32m{'Livestream skipped:':<25}{title}\033[0m")
+                return
         except json.JSONDecodeError:
             print(f"\033[31m{'yt-dlp error:':<25}{yt_dlp_output.stderr}\033[0m")
             return
@@ -457,6 +471,15 @@ def skip_current():
     global voting_open
     global sse_client
 
+    print(f"\033[36m{'Queue:':<25}{'Skipping the file'}\033[0m")
+
+    if announcements_level == 2:
+        Thread(
+            target=speak_text,
+            args=("Skipping the file.",),
+            daemon=True,
+        ).start()
+
     with radio_lock:
         client = sse_client
 
@@ -488,7 +511,7 @@ Thread(
 ).start()
 
 print(
-    f"\033[35m{'Web server:':<25}Listening at http://127.0.0.1:{webserver_port}'\033[0m"
+    f"\033[35m{'Web server:':<25}Listening at http://127.0.0.1:{webserver_port}\033[0m"
 )
 
 
@@ -579,13 +602,4 @@ with open(console_log, "r", encoding="utf-8", errors="ignore") as log:
                         ).start()
                 # Skip the currently playing file if the required number of skip votes has been reached
                 else:
-                    print(f"\033[36m{'Queue:':<25}{'Skipping the file'}\033[0m")
-
-                    if announcements_level == 2:
-                        Thread(
-                            target=speak_text,
-                            args=("Skipping the file.",),
-                            daemon=True,
-                        ).start()
-
                     skip_current()
