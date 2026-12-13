@@ -20,6 +20,30 @@
         player.stopVideo();
       });
 
+      events.addEventListener("play_pause", () => {
+        player.getPlayerState() === 1
+          ? player.pauseVideo()
+          : player.playVideo();
+      });
+
+      events.addEventListener("get_metadata", () => {
+        if (player.getPlayerState() !== YT.PlayerState.ENDED) {
+          response = {
+              current_time: player.getCurrentTime(),
+              duration: player.getDuration(),
+              player_state: player.getPlayerState()
+          };
+
+          fetch('/metadata', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+              },
+            body: JSON.stringify(response)
+          });
+        };
+      });
+
       events.addEventListener("ensure_playback", () => {
         if (player.getPlayerState() === YT.PlayerState.ENDED) requestNext();
       });

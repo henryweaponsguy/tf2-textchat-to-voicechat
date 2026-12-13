@@ -200,6 +200,8 @@ class RequestHandler(http.server.SimpleHTTPRequestHandler):
     def do_POST(self):
         if self.path == "/radio":
             self.handle_command()
+        if self.path == "/metadata":
+            self.handle_metadata()
         else:
             self.send_error(404)
 
@@ -241,6 +243,20 @@ class RequestHandler(http.server.SimpleHTTPRequestHandler):
             self.end_headers()
         else:
             self.send_error(400, "Unknown command")
+
+    def handle_metadata(self):
+        request_length = int(self.headers.get("Content-Length", 0))
+        metadata = json.loads(self.rfile.read(request_length))
+
+        if current_video:
+            current_time = f"{int(metadata["current_time"]) // 60:02d}:{int(metadata["current_time"]) % 60:02d}"
+            duration = f"{int(metadata["duration"]) // 60:02d}:{int(metadata["duration"]) % 60:02d}"
+
+            message = f"{current_video[1]} ({current_video[0]}) [{current_time}/{duration}]"
+            if metadata["player_state"] == 2:
+                message += " *paused*"
+
+            print(f"\033[32m{message}\033[0m")
 
     # Hide access logs
     def log_message(self, format, *args):
@@ -444,7 +460,7 @@ def play_next():
             file.truncate()
 
         video_id, title = line.split("\t", 1)
-        current_video = video_id
+        current_video = [video_id, title]
 
     if not video_id:
         return
@@ -517,10 +533,153 @@ def skip_current():
     play_next()
 
 
+def play_pause():
+    global current_video
+    global sse_client
+
+    with radio_lock:
+        client = sse_client
+
+        if client is None:
+            return
+
+    try:
+        # Send the toggle playback state request to the web client
+        client.wfile.write((f"event: play_pause\ndata:\n\n").encode("utf-8"))
+        client.wfile.flush()
+    except (BrokenPipeError, ConnectionResetError, OSError):
+        # If the connection is broken, clear the web client
+        with radio_lock:
+            if sse_client is client:
+                sse_client = None
+
+            current_video = None
+
+
+def get_metadata():
+    global current_video
+    global sse_client
+
+    with radio_lock:
+        client = sse_client
+
+        if client is None:
+            return
+
+    try:
+        # Send the metadata request to the web client
+        client.wfile.write((f"event: get_metadata\ndata:\n\n").encode("utf-8"))
+        client.wfile.flush()
+    except (BrokenPipeError, ConnectionResetError, OSError):
+        # If the connection is broken, clear the web client
+        with radio_lock:
+            if sse_client is client:
+                sse_client = None
+
+            current_video = None
+
+
 def start_webserver():
     with ReusableTCPServer(("", webserver_port), RequestHandler) as server:
         server.serve_forever()
 
+
+def start_log_watcher():
+    with open(console_log, "r", encoding="utf-8", errors="ignore") as log:
+        # Jump to the end of the file
+        log.seek(0, 2)
+
+        # Continuously read the last line of the log as it is updated
+        while True:
+            line = log.readline()
+            if not line:
+                time.sleep(0.1)
+                continue
+
+            # Remove the trailing newline
+            line = line.rstrip("\n")
+
+            # Search for lines containing a message
+            matched_line = re_line.match(line)
+            if not matched_line:
+                continue
+
+            # Extract the username and the message
+            username = matched_line.group(3)
+            message = matched_line.group(4)
+
+            # Remove messages from blacklisted players
+            if username in blacklisted_users:
+                continue
+
+            # Keep messages only from whitelisted players
+            if whitelisted_users and username not in whitelisted_users:
+                continue
+
+            # Remove messages with blacklisted words
+            if re_blacklisted_words.search(message):
+                continue
+
+            # Search for messages containing a command
+            matched_command = re_command.match(message)
+            if not matched_command:
+                continue
+
+            # Extract the command and its argument
+            command_name = matched_command.group(1).lower()
+            command_text = matched_command.group(2)
+
+            if command_name == "!queue" and command_text:
+                # Check if the video ID is valid
+                matched_video_url = re_url.match(command_text)
+                if not matched_video_url:
+                    continue
+
+                video_id = matched_video_url.group(4)
+
+                Thread(
+                    target=add_to_queue,
+                    args=(video_id, username,),
+                    daemon=True,
+                ).start()
+            # Vote to skip the currently playing video
+            elif command_name == "!skip" and voting_open:
+                # Check if the user has not voted yet
+                if username not in vote_list:
+                    vote_list.add(username)
+
+                    remaining_vote_count = required_vote_count - len(vote_list)
+
+                    print(
+                        f"\033[34m{'Voted to skip:':<25}"
+                        f"{f'{required_vote_count - remaining_vote_count}/{required_vote_count}':<10}"
+                        f"{username}\033[0m"
+                    )
+
+                    if remaining_vote_count > 1:
+                        if announcements_level == 2:
+                            Thread(
+                                target=speak_text,
+                                args=(f"{remaining_vote_count} votes remaining.",),
+                                daemon=True,
+                            ).start()
+                    elif remaining_vote_count == 1:
+                        if announcements_level == 2:
+                            Thread(
+                                target=speak_text,
+                                args=("1 vote remaining.",),
+                                daemon=True,
+                            ).start()
+                    # Skip the currently playing file if the required number of skip votes has been reached
+                    else:
+                        skip_current()
+
+
+# Start the log watcher in the background
+Thread(
+    target=start_log_watcher,
+    daemon=True,
+).start()
 
 # Start the web server in the background
 Thread(
@@ -528,96 +687,83 @@ Thread(
     daemon=True,
 ).start()
 
-print(
-    f"\033[35m{'Web server:':<25}Listening at http://127.0.0.1:{webserver_port}\033[0m"
-)
+print(f"{'Web server:':<25}Listening at http://127.0.0.1:{webserver_port}")
 
 
-with open(console_log, "r", encoding="utf-8", errors="ignore") as log:
-    # Jump to the end of the file
-    log.seek(0, 2)
+def print_help():
+    commands = [
+        ("exit", "exit the program"),
+        ("h, help", "display this message"),
+        ("s, skip", "skip the currently playing video"),
+        ("p, play", "play/pause"),
+        ("i, info", "display the current video metadata"),
+        ("r, reload", "reload the config file"),
+        ("reset", "reset the config file"),
+    ]
 
-    # Continuously read the last line of the log as it is updated
-    while True:
-        line = log.readline()
-        if not line:
-            time.sleep(0.1)
-            continue
+    width = max(len(command) for command, _ in commands) + 2
 
-        # Remove the trailing newline
-        line = line.rstrip("\n")
+    print(
+        "\033[32mCommands:\n"
+        + "\n".join(
+            f"  {command:<{width}}{description}" for command, description in commands
+        )
+        + "\033[0m"
+    )
 
-        # Search for lines containing a message
-        matched_line = re_line.match(line)
-        if not matched_line:
-            continue
 
-        # Extract the username and the message
-        username = matched_line.group(3)
-        message = matched_line.group(4)
+print_help()
 
-        # Remove messages from blacklisted players
-        if username in blacklisted_users:
-            continue
+while True:
+    try:
+        console_command = input().strip()
 
-        # Keep messages only from whitelisted players
-        if whitelisted_users and username not in whitelisted_users:
-            continue
+    except (KeyboardInterrupt, EOFError):
+        print("\033[0m", end="")
+        print("\033[32m\nExiting...\033[0m")
+        break
 
-        # Remove messages with blacklisted words
-        if re_blacklisted_words.search(message):
-            continue
+    if not console_command:
+        continue
 
-        # Search for messages containing a command
-        matched_command = re_command.match(message)
-        if not matched_command:
-            continue
+    console_command = console_command.lower()
 
-        # Extract the command and its argument
-        command_name = matched_command.group(1).lower()
-        command_text = matched_command.group(2)
+    if console_command == "exit":
+        print("\033[32m\nExiting...\033[0m")
+        break
 
-        if command_name == "!queue" and command_text:
-            # Check if the video ID is valid
-            matched_video_url = re_url.match(command_text)
-            if not matched_video_url:
-                continue
+    if console_command in ("h", "help"):
+        print_help()
+        continue
 
-            video_id = matched_video_url.group(4)
+    if console_command in ("s", "skip"):
+        skip_current()
+        continue
 
-            Thread(
-                target=add_to_queue,
-                args=(video_id, username,),
-                daemon=True,
-            ).start()
-        # Vote to skip the currently playing video
-        elif command_name == "!skip" and voting_open:
-            # Check if the user has not voted yet
-            if username not in vote_list:
-                vote_list.add(username)
+    if console_command in ("p", "play"):
+        play_pause()
+        continue
 
-                remaining_vote_count = required_vote_count - len(vote_list)
+    if console_command in ("i", "info"):
+        if current_video:
+            get_metadata()
+        else:
+            print(f"\033[32mNothing is playing...\033[0m")
+        continue
 
-                print(
-                    f"\033[34m{'Voted to skip:':<25}"
-                    f"{f'{required_vote_count - remaining_vote_count}/{required_vote_count}':<10}"
-                    f"{username}\033[0m"
-                )
+    if console_command in ("r", "reload"):
+        load_config()
+        print("\033[32mLoaded the config file...\033[0m")
+        continue
 
-                if remaining_vote_count > 1:
-                    if announcements_level == 2:
-                        Thread(
-                            target=speak_text,
-                            args=(f"{remaining_vote_count} votes remaining.",),
-                            daemon=True,
-                        ).start()
-                elif remaining_vote_count == 1:
-                    if announcements_level == 2:
-                        Thread(
-                            target=speak_text,
-                            args=("1 vote remaining.",),
-                            daemon=True,
-                        ).start()
-                # Skip the currently playing file if the required number of skip votes has been reached
-                else:
-                    skip_current()
+    if console_command == "reset":
+        with open(config_file, "w") as file:
+            file.write(default_config_file.lstrip("\n"))
+
+        load_config()
+        print("\033[32mReset the config file...\033[0m")
+        continue
+
+    if console_command:
+        print("\033[32mERROR: Invalid command\033[0m")
+        continue
