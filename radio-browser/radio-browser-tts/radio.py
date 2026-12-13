@@ -3,6 +3,7 @@
 import http.server
 import json
 import re
+import readline
 import signal
 import socketserver
 import subprocess
@@ -719,7 +720,6 @@ while True:
         console_command = input().strip()
 
     except (KeyboardInterrupt, EOFError):
-        print("\033[0m", end="")
         print("\033[32m\nExiting...\033[0m")
         break
 
