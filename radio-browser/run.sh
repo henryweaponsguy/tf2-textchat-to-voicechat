@@ -137,7 +137,7 @@ fi
 mkdir -p "$script_dir/sounds"
 mkdir -p "$script_dir/queue"
 
-touch "$script_dir/radio.json"
+touch "$script_dir/radio.cfg"
 
 if [[ ! -f "$virtual_cable_modules" ]]; then
     touch "$virtual_cable_modules"
@@ -194,7 +194,7 @@ runtime_options=(
     --bind "$HOME/.steam/steam/steamapps/common/Team Fortress 2/tf/cfg/overrides/message.cfg" "/app/message.cfg"
     --ro-bind "$script_dir/index.html" "/app/index.html"
     --ro-bind "$script_dir/radio.py" "/app/radio.py"
-    --bind "$script_dir/radio.json" "/app/radio.json"
+    --bind "$script_dir/radio.cfg" "/app/radio.cfg"
     --ro-bind "$script_dir/sounds" "/app/sounds"
     --bind "$script_dir/queue" "/app/queue"
 

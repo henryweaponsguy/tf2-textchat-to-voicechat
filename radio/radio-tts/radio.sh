@@ -36,9 +36,9 @@ required_vote_count=7
 announcements_level=2
 loudness_normalization=1
 console_log="${script_dir}/console.log"
-blacklisted_users=""
-whitelisted_users=""
-blacklisted_words=""
+declare -A blacklisted_users
+declare -A whitelisted_users
+declare -A blacklisted_words
 
 default_config_file="$(cat << 'EOF'
 # The length of the recently played list (-1 to make it infinite).
@@ -59,20 +59,28 @@ loudness_normalization=1
 # Add '-condebug' to TF2's launch parameters.
 # Alternatively, add "con_logfile <logfile location>" to TF2's autoexec.cfg,
 # e.g. "con_logfile console.log". This will create a console.log file in the tf/ directory
-console_log="console.log"
+console_log=console.log
 
 # User blacklist:
-# Example: "John|pablo\.gonzales\.2007|Engineer Gaming"
-blacklisted_users=""
+# Example:
+# blacklisted_users=John
+# blacklisted_users=pablo.gonzales.2007
+# blacklisted_users=Engineer Gaming
+blacklisted_users=
 
 # Alternatively, a whitelist:
-whitelisted_users=""
+whitelisted_users=
 
 # Word blacklist (supports regex):
-# Example: "dQw4w9WgXcQ|dwDns8x3Jb4|Rick Astley|Around the World"
-blacklisted_words=""
+# Example:
+# blacklisted_words=dQw4w9WgXcQ
+# blacklisted_words=dwDns8x3Jb4
+# blacklisted_words=Rick Astley
+# blacklisted_words=Around the World
+blacklisted_words=
 EOF
 )"
+
 
 load_config() {
     while IFS= read -r line; do
@@ -82,14 +90,19 @@ load_config() {
 
         key="${line%%=*}"
         key="$(sed 's/^ \+//g; s/ \+$//g' <<< "$key")"
+
+        # Only update existing variables
+        declare -p "$key" >/dev/null 2>&1 || continue
+
         value="${line#*=}"
         value="$(sed 's/^ \+//g; s/ \+$//g' <<< "$value")"
 
-        if [[ "$value" == \"*\" ]] || [[ "$value" == \'*\' ]]; then
-            value="${value:1:-1}"
-        fi
+        [[ -z "$value" ]] && continue
 
-        if [[ -z "$value" ]]; then
+        # Check whether the global variable is a set
+        if [[ $(declare -p "$key" 2>/dev/null) == "declare -A"* ]]; then
+            declare -n set_ref="$key"
+            set_ref["$value"]=1
             continue
         fi
 
@@ -97,18 +110,24 @@ load_config() {
             value="$script_dir/$value"
         fi
 
-        if declare -p "$key" >/dev/null 2>&1; then
-            printf -v "$key" "%s" "$value"
-        fi
+        printf -v "$key" "%s" "$value"
     done
+
+    # Update the word blacklist
+    if (( ${#blacklisted_words[@]} )); then
+        re_blacklisted_words="$(IFS='|'; printf "%s" "${blacklisted_words[*]}")"
+    else
+        re_blacklisted_words="$^"
+    fi
 }
+
 
 piper_server="http://127.0.0.1:5000/synthesize"
 announcer_pid_file="/tmp/announcer.pid"
 paplay_pid_file="/tmp/paplay.pid"
 queue_pid_file="/tmp/queue.pid"
 download_queue_pid_file="/tmp/downloader.pid"
-config_file="${script_dir}/radio.json"
+config_file="${script_dir}/radio.cfg"
 queue_dir="${script_dir}/queue"
 queue_file="${queue_dir}/queue.txt"
 download_queue_file="${queue_dir}/download_queue.txt"
@@ -125,25 +144,25 @@ if [[ -f "$config_file" ]] && [[ ! -s "$config_file" ]]; then
     printf "%s\n" "$default_config_file" > "$config_file"
 fi
 
-if [[ -s "$config_file" ]]; then
-    load_config
-fi
-
 declare -A vote_list
 
 re_line="^(\*DEAD\*|\*SPEC\*)?(\(TEAM\))? ?(.+) :   *(.*)"
 re_command=("^(![qQ][uU][eE][uU][eE]|![sS][kK][iI][pP]) *(.+)?")
-re_blacklisted_users="${blacklisted_users:-$^}"
-re_whitelisted_users="${whitelisted_users:-.*}"
-re_blacklisted_words="${blacklisted_words:-$^}"
 re_url="(https?://)?(www\.)?(youtube\.com/watch\?v=|youtu\.be/)([A-Za-z0-9_-]+)"
 re_video_id="\(([A-Za-z0-9_-]+)\)$"
+re_blacklisted_words="$^"
+declare -A blacklisted_users_set
+declare -A whitelisted_users_set
 
 replacements=(
     -e "s/\([A-Za-z0-9_-]+\)$//g"
     -e "s/[[\(]( *([48]k|hd|hq|music|official|remastered|audio|video|lyrics)){1,7}[]\)] *//gI"
     -e "s/[-_]/,/g"
 )
+
+if [[ -s "$config_file" ]]; then
+    load_config
+fi
 
 
 speak_text() {
@@ -464,9 +483,9 @@ download_queue() {
     local video_id username
     IFS=$'\t' read -r video_id username < "$download_queue_file"
 
-    local audio_file=$(download_file "$video_id" "$username")
-    local audio_file_stem=${audio_file##*/}
-    audio_file_stem=${audio_file_stem%.*}
+    local audio_file="$(download_file "$video_id" "$username")"
+    audio_file="${audio_file##*/}"
+    local audio_file_stem="${audio_file_stem%.*}"
 
     # Check if the file has been downloaded
     if [[ -z "$audio_file" ]]; then
@@ -498,8 +517,14 @@ download_queue() {
 
 play_queue() {
     local audio_file=$(head -n 1 "$queue_file")
-    local audio_file_stem=${audio_file##*/}
-    local audio_file_stem=${audio_file_stem%.*}
+
+    # Convert relative paths to absolute ones
+    if [[ "$audio_file" != /* ]]; then
+        audio_file="${queue_dir}/${audio_file}"
+    fi
+
+    local audio_file_stem="${audio_file##*/}"
+    local audio_file_stem="${audio_file_stem%.*}"
 
     # Remove the current file from the queue file
     tail -n +2 "$queue_file" > "$queue_file.tmp" && cat "$queue_file.tmp" > "$queue_file" && rm "$queue_file.tmp"
@@ -601,12 +626,12 @@ while IFS= read -r line; do
     fi
 
     # Remove messages from blacklisted players
-    if [[ "$username" =~ $re_blacklisted_users ]]; then
+    if [[ -v '$blacklisted_users_set[$username]' ]]; then
         continue
     fi
 
     # Keep messages only from whitelisted players
-    if [[ ! "$username" =~ $re_whitelisted_users ]]; then
+    if (( ${#whitelisted_users_set[@]} )) && [[ ! -v '$whitelisted_users_set[$username]' ]]; then
         continue
     fi
 

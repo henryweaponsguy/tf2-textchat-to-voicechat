@@ -39,9 +39,9 @@ required_vote_count = 7
 announcements_level = 2
 loudness_normalization = 1
 console_log = script_dir / "console.log"
-blacklisted_users = ""
-whitelisted_users = ""
-blacklisted_words = ""
+blacklisted_users = {}
+whitelisted_users = {}
+blacklisted_words = {}
 
 default_config_file = r"""
 # The length of the recently played list (-1 to make it infinite).
@@ -62,18 +62,25 @@ loudness_normalization=1
 # Add '-condebug' to TF2's launch parameters.
 # Alternatively, add "con_logfile <logfile location>" to TF2's autoexec.cfg,
 # e.g. "con_logfile console.log". This will create a console.log file in the tf/ directory
-console_log="console.log"
+console_log=console.log
 
 # User blacklist:
-# Example: "John|pablo\.gonzales\.2007|Engineer Gaming"
-blacklisted_users=""
+# Example:
+# blacklisted_users=John
+# blacklisted_users=pablo.gonzales.2007
+# blacklisted_users=Engineer Gaming
+blacklisted_users=
 
 # Alternatively, a whitelist:
-whitelisted_users=""
+whitelisted_users=
 
 # Word blacklist (supports regex):
-# Example: "dQw4w9WgXcQ|dwDns8x3Jb4|Rick Astley|Around the World"
-blacklisted_words=""
+# Example:
+# blacklisted_words=dQw4w9WgXcQ
+# blacklisted_words=dwDns8x3Jb4
+# blacklisted_words=Rick Astley
+# blacklisted_words=Around the World
+blacklisted_words=
 """
 
 
@@ -83,9 +90,11 @@ def load_config():
     global announcements_level
     global loudness_normalization
     global console_log
+    global text_message_file
     global blacklisted_users
     global whitelisted_users
     global blacklisted_words
+    global re_blacklisted_words
 
     for line in config_file.read_text(encoding="utf-8").splitlines():
         line = line.strip()
@@ -97,15 +106,21 @@ def load_config():
 
         key = key.strip()
 
+        # Only update existing variables
+        if key not in globals():
+            continue
+
         value = value.strip()
-        if value.startswith(('"', "'")) and value[0] == value[-1]:
-            value = value[1:-1]
 
         if not value:
             continue
 
-        path = Path(value)
+        # Check whether the global variable is a set
+        if isinstance(globals()[key], set):
+            globals()[key].add(value)
+            continue
 
+        path = Path(value)
         if path.is_absolute() and path.exists():
             value = path
         elif (script_dir / path).exists():
@@ -115,11 +130,15 @@ def load_config():
         elif value.lower() in ("true", "false"):
             value = value.lower() == "true"
 
-        if key in globals():
-            globals()[key] = value
+        globals()[key] = value
+
+    # Update the word blacklist
+    re_blacklisted_words = re.compile(
+        "|".join(blacklisted_words) if blacklisted_words else r"$^", re.IGNORECASE
+    )
 
 
-config_file = script_dir / "radio.json"
+config_file = script_dir / "radio.cfg"
 queue_dir = script_dir / "queue"
 queue_file = queue_dir / "queue.txt"
 download_queue_file = queue_dir / "download_queue.txt"
@@ -134,26 +153,19 @@ if config_file.exists() and config_file.stat().st_size == 0:
     with open(config_file, "w") as file:
         file.write(default_config_file.lstrip("\n"))
 
-if config_file.exists() and config_file.stat().st_size > 0:
-    load_config()
-
 piper_server = "http://127.0.0.1:5000/synthesize"
 announcer_process = None
 radio_process = None
-queue_thread = None
-download_queue_thread = None
 voting_open = False
 vote_list = set()
 
 re_line = re.compile(r"^(\*DEAD\*|\*SPEC\*)?(\(TEAM\))? ?(.+) :   *(.+)")
 re_command = re.compile(r"^(?i:(!queue|!skip)) *(.+)?")
-re_blacklisted_users = re.compile(rf"{blacklisted_users or '$^'}")
-re_whitelisted_users = re.compile(rf"{whitelisted_users or '.*'}")
-re_blacklisted_words = re.compile(rf"{blacklisted_words or '$^'}", re.IGNORECASE)
 re_url = re.compile(
     r"(https?://)?(www\.)?(youtube\.com/watch\?v=|youtu\.be/)([A-Za-z0-9_-]+)"
 )
 re_video_id = re.compile(r"\(([A-Za-z0-9_-]+)\)$")
+re_blacklisted_words = r"$^"
 
 replacements = [
     (re.compile(r"\([A-Za-z0-9_-]+\)$"), ""),
@@ -167,6 +179,9 @@ replacements = [
     (re.compile(r"[-_]"), ","),
     (re.compile(r"[^A-Za-z0-9\s'-_,\.]"), ""),
 ]
+
+if config_file.exists() and config_file.stat().st_size > 0:
+    load_config()
 
 
 def speak_text(text):
@@ -471,12 +486,13 @@ def download_file(video_id, username):
             )
 
             video_info = json.loads(yt_dlp_output.stdout)
-            title = video_info["filename"]
-            channel = video_info["channel"]
-            audio_file = queue_dir / f"{title} ({video_id}).{audio_format}"
         except json.JSONDecodeError:
             print(f"\033[31m{'yt-dlp error:':<25}{yt_dlp_output.stderr}\033[0m")
             return
+
+        title = video_info["filename"]
+        channel = video_info["channel"]
+        audio_file = queue_dir / f"{title} ({video_id}).{audio_format}"
 
         print(f"{'Title:':<25}{title}")
         print(f"{'Channel:':<25}{channel}")
@@ -563,8 +579,12 @@ def download_file(video_id, username):
 
 
 def download_queue():
+    # Get the next file from the download queue file
     with open(download_queue_file, "r+") as file:
-        video_id, username = file.readline().rstrip("\n").split("\t")
+        line = next((line.strip() for line in file if line.strip()), None)
+
+        if not line:
+            return
 
         # Remove the current file from the download queue file
         rest = file.read()
@@ -572,6 +592,7 @@ def download_queue():
         file.write(rest)
         file.truncate()
 
+    video_id, username = line.split("\t", 1)
     audio_file = download_file(video_id, username)
 
     # Check if the file is queued already
@@ -581,19 +602,19 @@ def download_queue():
     # Check if the file has been downloaded
     if not audio_file:
         print(f"\033[35m{'Failed to download:':<25}{video_id}\033[0m")
-    elif str(audio_file) in queued_files:
+    elif str(audio_file.name) in queued_files:
         print(f"\033[35m{'Already in the queue:':<25}{audio_file.stem}\033[0m")
     # Check if the file has been recently played
-    elif str(audio_file) in recently_played_files:
+    elif str(audio_file.name) in recently_played_files:
         print(f"\033[35m{'File recently played:':<25}{audio_file.stem}\033[0m")
     else:
         # Queue the file
         with open(queue_file, "a") as file:
-            file.write(f"{audio_file}\n")
+            file.write(f"{audio_file.name}\n")
         print(f"\033[35m{'Queued:':<25}{audio_file.stem}\033[0m")
 
         # Add the file to the recently played files list
-        recently_played_files.append(str(audio_file))
+        recently_played_files.append(str(audio_file.name))
 
         if recently_played_length == 0:
             recently_played_files = []
@@ -609,14 +630,23 @@ def play_queue():
     global radio_process
     global voting_open
 
+    # Get the next file from the queue file
     with open(queue_file, "r+") as file:
-        audio_file = Path(file.readline().rstrip("\n"))
+        audio_file = next((line.strip() for line in file if line.strip()), None)
+
+        if not audio_file:
+            return
 
         # Remove the current file from the queue file
         rest = file.read()
         file.seek(0)
         file.write(rest)
         file.truncate()
+
+    audio_file = Path(audio_file)
+    # Convert relative paths to absolute ones
+    if not audio_file.is_absolute():
+        audio_file = queue_dir / audio_file
 
     if audio_file.is_file():
         if config_file.is_file() and config_file.stat().st_size > 0:
@@ -697,18 +727,16 @@ def start_queue():
 
 
 # Start the downloader in the background
-download_queue_thread = Thread(
+Thread(
     target=start_download_queue,
     daemon=True,
-)
-download_queue_thread.start()
+).start()
 
 # Start the audio player in the background
-queue_thread = Thread(
+Thread(
     target=start_queue,
     daemon=True,
-)
-queue_thread.start()
+).start()
 
 
 with open(console_log, "r", encoding="utf-8", errors="ignore") as log:
@@ -735,11 +763,11 @@ with open(console_log, "r", encoding="utf-8", errors="ignore") as log:
         message = matched_line.group(4)
 
         # Remove messages from blacklisted players
-        if re_blacklisted_users.search(username):
+        if username in blacklisted_users:
             continue
 
         # Keep messages only from whitelisted players
-        if not re_whitelisted_users.search(username):
+        if whitelisted_users and username not in whitelisted_users:
             continue
 
         # Remove messages with blacklisted words

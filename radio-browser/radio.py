@@ -34,9 +34,9 @@ interlude_chance = 100
 sound_dir = script_dir / "sounds"
 console_log = script_dir / "console.log"
 text_message_file = script_dir / "message.cfg"
-blacklisted_users = ""
-whitelisted_users = ""
-blacklisted_words = ""
+blacklisted_users = {}
+whitelisted_users = {}
+blacklisted_words = {}
 
 default_config_file = r"""
 # The length of the recently played list (-1 to make it infinite).
@@ -50,27 +50,34 @@ required_vote_count=7
 interlude_chance=100
 
 # Announcement sounds directory
-sound_dir="sounds"
+sound_dir=sounds
 
 # Add '-condebug' to TF2's launch parameters.
 # Alternatively, add "con_logfile <logfile location>" to TF2's autoexec.cfg,
 # e.g. "con_logfile console.log". This will create a console.log file in the tf/ directory
-console_log="console.log"
+console_log=console.log
 
 # Location of the file storing generated text chat messages.
 # This file should be in the same directory as TF2's autoexec.cfg
-text_message_file="message.cfg"
+text_message_file=message.cfg
 
 # User blacklist:
-# Example: "John|pablo\.gonzales\.2007|Engineer Gaming"
-blacklisted_users=""
+# Example:
+# blacklisted_users=John
+# blacklisted_users=pablo.gonzales.2007
+# blacklisted_users=Engineer Gaming
+blacklisted_users=
 
 # Alternatively, a whitelist:
-whitelisted_users=""
+whitelisted_users=
 
 # Word blacklist (supports regex):
-# Example: "dQw4w9WgXcQ|dwDns8x3Jb4|Rick Astley|Around the World"
-blacklisted_words=""
+# Example:
+# blacklisted_words=dQw4w9WgXcQ
+# blacklisted_words=dwDns8x3Jb4
+# blacklisted_words=Rick Astley
+# blacklisted_words=Around the World
+blacklisted_words=
 """
 
 
@@ -79,12 +86,12 @@ def load_config():
     global required_vote_count
     global interlude_chance
     global sound_dir
-    global loudness_normalization
     global console_log
     global text_message_file
     global blacklisted_users
     global whitelisted_users
     global blacklisted_words
+    global re_blacklisted_words
 
     for line in config_file.read_text(encoding="utf-8").splitlines():
         line = line.strip()
@@ -96,15 +103,21 @@ def load_config():
 
         key = key.strip()
 
+        # Only update existing variables
+        if key not in globals():
+            continue
+
         value = value.strip()
-        if value.startswith(('"', "'")) and value[0] == value[-1]:
-            value = value[1:-1]
 
         if not value:
             continue
 
-        path = Path(value)
+        # Check whether the global variable is a set
+        if isinstance(globals()[key], set):
+            globals()[key].add(value)
+            continue
 
+        path = Path(value)
         if path.is_absolute() and path.exists():
             value = path
         elif (script_dir / path).exists():
@@ -114,11 +127,15 @@ def load_config():
         elif value.lower() in ("true", "false"):
             value = value.lower() == "true"
 
-        if key in globals():
-            globals()[key] = value
+        globals()[key] = value
+
+    # Update the word blacklist
+    re_blacklisted_words = re.compile(
+        "|".join(blacklisted_words) if blacklisted_words else r"$^", re.IGNORECASE
+    )
 
 
-config_file = script_dir / "radio.json"
+config_file = script_dir / "radio.cfg"
 queue_dir = script_dir / "queue"
 queue_file = queue_dir / "queue.txt"
 recently_played_file = queue_dir / "recently_played.txt"
@@ -132,9 +149,6 @@ if config_file.exists() and config_file.stat().st_size == 0:
     with open(config_file, "w") as file:
         file.write(default_config_file.lstrip("\n"))
 
-if config_file.exists() and config_file.stat().st_size > 0:
-    load_config()
-
 open(text_message_file, "w").close()
 
 webserver_port = 8000
@@ -146,15 +160,14 @@ current_video = None
 voting_open = False
 vote_list = set()
 last_text_message_time = None
+
 re_line = re.compile(r"^(\*DEAD\*|\*SPEC\*)?(\(TEAM\))? ?(.+) :   *(.+)")
 re_command = re.compile(r"^(?i:(!queue|!skip)) *(.+)?")
 re_text_message_signal = re.compile(r"^\[ ?RADIO\]")
-re_blacklisted_users = re.compile(rf"{blacklisted_users or '$^'}")
-re_whitelisted_users = re.compile(rf"{whitelisted_users or '.*'}")
-re_blacklisted_words = re.compile(rf"{blacklisted_words or '$^'}", re.IGNORECASE)
 re_url = re.compile(
     r"(https?://)?(www\.)?(youtube\.com/watch\?v=|youtu\.be/)([A-Za-z0-9_-]+)"
 )
+re_blacklisted_words = r"$^"
 
 replacements = [
     (re.compile(r"\([A-Za-z0-9_-]+\)$"), ""),
@@ -166,6 +179,9 @@ replacements = [
         "",
     ),
 ]
+
+if config_file.exists() and config_file.stat().st_size > 0:
+    load_config()
 
 
 class ReusableTCPServer(socketserver.ThreadingTCPServer):
@@ -277,7 +293,7 @@ def play_sound(sound):
     )
 
 
-def add_to_queue(video_id):
+def add_to_queue(video_id, username):
     global current_video
     global sse_client
 
@@ -326,21 +342,21 @@ def add_to_queue(video_id):
             )
 
             video_info = json.loads(yt_dlp_output.stdout)
-
-            title = video_info["title"]
-            channel = video_info["channel"]
-
-            if video_info["duration"] > 1200:
-                print(f"\033[32m{'Video too long:':<25}{title}\033[0m")
-                return
-
-            live_status = info.get("live_status")
-
-            if live_status == "is_live" or live_status == "is_upcoming":
-                print(f"\033[32m{'Livestream skipped:':<25}{title}\033[0m")
-                return
         except json.JSONDecodeError:
             print(f"\033[31m{'yt-dlp error:':<25}{yt_dlp_output.stderr}\033[0m")
+            return
+
+        title = video_info["title"]
+        channel = video_info["channel"]
+
+        if video_info["duration"] > 1200:
+            print(f"\033[32m{'Video too long:':<25}{title}\033[0m")
+            return
+
+        live_status = video_info.get("live_status")
+
+        if live_status == "is_live" or live_status == "is_upcoming":
+            print(f"\033[32m{'Livestream skipped:':<25}{title}\033[0m")
             return
 
         print(f"{'Title:':<25}{title}")
@@ -421,14 +437,13 @@ def play_next():
                 current_video = None
                 return
 
-            video_id, title = line.split("\t", 1)
-
             # Remove the current video from the queue file
             rest = file.read()
             file.seek(0)
             file.write(rest)
             file.truncate()
 
+        video_id, title = line.split("\t", 1)
         current_video = video_id
 
     if not video_id:
@@ -477,6 +492,12 @@ def skip_current():
     global voting_open
     global sse_client
 
+    print(f"\033[36m{'Queue:':<25}{'Skipping the video'}\033[0m")
+
+    voting_open = False
+
+    clear_text_message()
+
     with radio_lock:
         client = sse_client
 
@@ -492,6 +513,8 @@ def skip_current():
         with radio_lock:
             if sse_client is client:
                 sse_client = None
+
+            current_video = None
 
     play_next()
 
@@ -535,12 +558,11 @@ with open(console_log, "r", encoding="utf-8", errors="ignore") as log:
         message = matched_line.group(4)
 
         # Remove messages from blacklisted players
-        if re_blacklisted_users.search(username):
+        if username in blacklisted_users:
             continue
 
         # Keep messages only from whitelisted players
-        if not re_whitelisted_users.search(username):
-            print(line)
+        if whitelisted_users and username not in whitelisted_users:
             continue
 
         # Clear the old text message
@@ -573,7 +595,7 @@ with open(console_log, "r", encoding="utf-8", errors="ignore") as log:
 
             Thread(
                 target=add_to_queue,
-                args=(video_id,),
+                args=(video_id, username,),
                 daemon=True,
             ).start()
         # Vote to skip the currently playing video
@@ -591,7 +613,9 @@ with open(console_log, "r", encoding="utf-8", errors="ignore") as log:
                 )
 
                 if remaining_vote_count > 0:
-                    send_text_message(f"[RADIO] Remaining votes: {remaining_vote_count}")
+                    send_text_message(
+                        f"[RADIO] Remaining votes: {remaining_vote_count}"
+                    )
 
                     Thread(
                         target=play_sound,
@@ -600,8 +624,4 @@ with open(console_log, "r", encoding="utf-8", errors="ignore") as log:
                     ).start()
                 # Skip the currently playing file if the required number of skip votes has been reached
                 else:
-                    print(f"\033[36m{'Queue:':<25}{'Skipping the video'}\033[0m")
-
-                    clear_text_message()
-
                     skip_current()
