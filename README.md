@@ -68,7 +68,7 @@ Text chat/voice chat scripts for TF2 available in Python and Bash. Run the scrip
 
 Add `-condebug` to TF2's launch parameters (`Steam > Team Fortress 2 > Properties > Launch Options`). Alternatively, add `con_logfile <logfile location, e.g. console.log>` to TF2's `autoexec.cfg`
 
-You can also add `-conclearlog` to automatically clear the `console.log` file on every start
+You can also add `-conclearlog` to automatically clear the `console.log` file on every launch
 
 Start TF2 at least once before starting a script/container so the `console.log` file is created
 
