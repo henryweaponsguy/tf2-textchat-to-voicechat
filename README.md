@@ -66,17 +66,19 @@ Text chat/voice chat scripts for TF2 available in Python and Bash. Run the scrip
 
 ## How to run
 
-Add `-condebug` to TF2's launch parameters. Alternatively, add `con_logfile <logfile location, e.g. console.log>` to TF2's `autoexec.cfg`
+Add `-condebug` to TF2's launch parameters (`Steam > Team Fortress 2 > Properties > Launch Options`). Alternatively, add `con_logfile <logfile location, e.g. console.log>` to TF2's `autoexec.cfg`
+
+You can also add `-conclearlog` to automatically clear the `console.log` file on every start
 
 Start TF2 at least once before starting a script/container so the `console.log` file is created
 
-Create a [virtual cable](#helpful-scripts) and connect it to TF2
+Create a [virtual cable](#helpful-scripts) and set it as the default input device in Steam (`Steam > Settings > Voice > Voice Input Device`) as TF2 may not recognize it otherwise
 
 #### (Option 1) Bubblewrap sandbox
 
 Start a script: `./run.sh`
 
-Update Python dependencies: `./run.sh update`
+(Optional) Update Python dependencies: `./run.sh update`
 
 #### (Option 2) Docker containers
 
@@ -86,7 +88,7 @@ Run a script in the container: `docker exec -it <container name, e.g. tf2-soundb
 
 Stop the container: `docker compose down`
 
-Rebuild a container to update dependencies: `export UID=$(id -u); docker compose build`
+(Optional) Rebuild a container to update dependencies: `export UID=$(id -u); docker compose build`
 
 ### Toggleable automatic text chat messages
 
@@ -127,8 +129,6 @@ bind "ALT" "voice_toggle"
 For better playback quality turn off these options as they may introduce distortion to your music:
 
 Go into `Steam > Settings > Voice` and set `Voice Transmission Threshold` to `Off`, then scroll down and open `Advanced Options` and disable all of them (`Echo cancelation`, `Noise cancelation`, `Automatic volume/gain control`)
-
-Additionally, while you are in the Voice Settings, set `Voice Input Device` to your virtual cable as TF2 may not recognize it otherwise
 
 ### Helpful scripts
 
