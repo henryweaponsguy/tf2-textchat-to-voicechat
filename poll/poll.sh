@@ -81,7 +81,7 @@ last_text_message_time=""
 re_line="^(\*DEAD\*|\*SPEC\*)?(\(TEAM\))? ?(.+) :   *(.+)"
 re_command=("^(![pP][oO][lL][lL]|[yY][eE][sS]|[nN][oO]) *(.+)?")
 re_text_message_signal=("^\[ ?POLL\]")
-re_vote="^yes|no$"
+re_vote="^(yes|no)$"
 re_repetition="(.{2,})\1{5,}"
 
 if (( ${#blacklisted_words[@]} )); then

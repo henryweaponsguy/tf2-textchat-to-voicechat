@@ -70,6 +70,9 @@ with open(console_log, "r", encoding="utf-8", errors="ignore") as log:
         # Extract usernames
         username = matched_line.group(2) or matched_line.group(4)
 
+        if username not in user_directories:
+            continue
+
         matched_files = list(
             Path(sound_dir / user_directories[username]).glob("*.*")
         ) + list(Path(sound_dir / user_directories[username]).glob("* [0-9]*.*"))

@@ -8,6 +8,8 @@ fi
 input_directory="$1"
 
 directory_name="$(basename "$input_directory")"
+parent_directory_name="$(dirname "$input_directory")"
+
 file_list="./${directory_name}.txt"
 
 mapfile -t files < <(
@@ -29,6 +31,6 @@ printf "%s\n" "${files[@]}" > "$file_list"
     cd "$(dirname "$input_directory")" &&
     tar -v --sort=name --owner=0 --group=0 --mtime='UTC 1970-01-01' \
     -cf - "$directory_name"
-) | gzip -vn > "./${directory_name}.tar.gz"
+) | gzip -vn > "${parent_directory_name}/${directory_name}.tar.gz"
 
 echo "$file_list"

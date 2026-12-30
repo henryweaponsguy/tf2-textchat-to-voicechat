@@ -2,7 +2,6 @@
 
 import http.server
 import json
-import random
 import re
 import readline
 import signal
@@ -11,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.request
 from pathlib import Path
 from threading import Lock, Thread
 
@@ -18,7 +18,15 @@ script_dir = Path(__file__).resolve().parent
 
 
 def exit_cleanup(signum, frame):
-    open(text_message_file, "w").close()
+    for process in [announcer_process]:
+        if process and process.poll() is None:
+            process.terminate()
+
+    for file in Path(tempfile.gettempdir()).glob("piper_voice-*.wav"):
+        try:
+            file.unlink()
+        except FileNotFoundError:
+            pass
 
     sys.exit(0)
 
@@ -31,13 +39,11 @@ signal.signal(signal.SIGTERM, exit_cleanup)
 # Default config
 recently_played_length = 7
 required_vote_count = 7
-interlude_chance = 100
-sound_dir = script_dir / "sounds"
+announcements_level = 2
 console_log = script_dir / "console.log"
-text_message_file = script_dir / "message.cfg"
-blacklisted_users = {}
-whitelisted_users = {}
-blacklisted_words = {}
+blacklisted_users = set()
+whitelisted_users = set()
+blacklisted_words = set()
 
 default_config_file = r"""
 # The length of the recently played list (-1 to make it infinite).
@@ -47,20 +53,14 @@ recently_played_length=7
 # Required votes to skip the currently playing file
 required_vote_count=7
 
-# Chance of playing a sound cue between files (0-100)
-interlude_chance=100
-
-# Announcement sounds directory
-sound_dir=sounds
+# The level of announcements:
+# 2 - all announcements, 1 - disables voting announcements, 0 - no announcements
+announcements_level=2
 
 # Add '-condebug' to TF2's launch parameters.
 # Alternatively, add "con_logfile <logfile location>" to TF2's autoexec.cfg,
 # e.g. "con_logfile console.log". This will create a console.log file in the tf/ directory
 console_log=console.log
-
-# Location of the file storing generated text chat messages.
-# This file should be in the same directory as TF2's autoexec.cfg
-text_message_file=message.cfg
 
 # User blacklist:
 # Example:
@@ -85,10 +85,8 @@ blacklisted_words=
 def load_config():
     global recently_played_length
     global required_vote_count
-    global interlude_chance
-    global sound_dir
+    global announcements_level
     global console_log
-    global text_message_file
     global blacklisted_users
     global whitelisted_users
     global blacklisted_words
@@ -150,8 +148,7 @@ if config_file.exists() and config_file.stat().st_size == 0:
     with open(config_file, "w") as file:
         file.write(default_config_file.lstrip("\n"))
 
-open(text_message_file, "w").close()
-
+piper_server = "http://127.0.0.1:5000/synthesize"
 webserver_port = 8000
 radio_lock = Lock()
 sse_client = None
@@ -160,11 +157,9 @@ queue_thread = None
 current_video = None
 voting_open = False
 vote_list = set()
-last_text_message_time = None
 
 re_line = re.compile(r"^(\*DEAD\*|\*SPEC\*)?(\(TEAM\))? ?(.+) :   *(.+)")
 re_command = re.compile(r"^(?i:(!queue|!skip)) *(.+)?")
-re_text_message_signal = re.compile(r"^\[ ?RADIO\]")
 re_url = re.compile(
     r"(https?://)?(www\.)?(youtube\.com/watch\?v=|youtu\.be/)([A-Za-z0-9_-]+)"
 )
@@ -179,6 +174,8 @@ replacements = [
         ),
         "",
     ),
+    (re.compile(r"[-_]"), ","),
+    (re.compile(r"[^A-Za-z0-9\s'-_,\.]"), ""),
 ]
 
 if config_file.exists() and config_file.stat().st_size > 0:
@@ -267,47 +264,50 @@ class RequestHandler(http.server.SimpleHTTPRequestHandler):
         pass
 
 
-def send_text_message(text):
-    global last_text_message_time
+def speak_text(text):
+    global announcer_process
 
-    text_message = " ".join(text.split())[:127]
-
-    with open(text_message_file, "w") as file:
-        file.write(f'say "{text_message}"\n')
-
-    last_text_message_time = time.time()
-
-
-def clear_text_message():
-    global last_text_message_time
-
-    open(text_message_file, "w").close()
-    last_text_message_time = None
-
-
-def play_sound(sound):
-    matched_files = (
-        list(Path(sound_dir).glob(f"{sound}.*"))
-        + list(Path(sound_dir).glob(f"{sound} [0-9]*.*"))
-        + list(Path(sound_dir).glob(f"{sound}/*.*"))
-        + list(Path(sound_dir).glob(f"{sound}/* [0-9]*.*"))
-    )
-
-    if not matched_files:
+    if not text:
         return
 
-    selected_file = str(random.choice(matched_files))
+    with tempfile.NamedTemporaryFile(
+        prefix="piper_voice-", suffix=".wav", delete=False
+    ) as file:
+        audio_file = file.name
 
-    subprocess.run(
-        [
-            "paplay",
-            "--device=virtual_speaker",
-            "--client-name=soundboard",
-            selected_file,
-        ],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
+    try:
+        data = {"text": text, "voice": "en_US-joe-medium", "length_scale": 1}
+
+        post_request = urllib.request.Request(
+            piper_server,
+            data=json.dumps(data).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+
+        with urllib.request.urlopen(post_request) as response, open(
+            audio_file, "wb"
+        ) as file:
+            file.write(response.read())
+
+        # Stop the previous announcement
+        if announcer_process and announcer_process.poll() is None:
+            announcer_process.terminate()
+
+        announcer_process = subprocess.Popen(
+            [
+                "paplay",
+                "--device=virtual_speaker",
+                "--client-name=piper",
+                audio_file,
+            ],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        announcer_process.wait()
+        announcer_process = None
+    finally:
+        Path(audio_file).unlink(missing_ok=True)
 
 
 def add_to_queue(video_id, username):
@@ -328,11 +328,11 @@ def add_to_queue(video_id, username):
     )
 
     if video_id in queued_files:
-        print(f"\033[35m{'Already in the queue:':<25}{queued_files[video_id]}\033[0m")
+        print(f"\033[32m{'Already in the queue:':<25}{queued_files[video_id]}\033[0m")
     # Check if the video has been recently played
     elif video_id in recently_played_files:
         print(
-            f"\033[35m{'File recently played:':<25}{recently_played_files[video_id]}\033[0m"
+            f"\033[32m{'File recently played:':<25}{recently_played_files[video_id]}\033[0m"
         )
     else:
         try:
@@ -359,21 +359,21 @@ def add_to_queue(video_id, username):
             )
 
             video_info = json.loads(yt_dlp_output.stdout)
-
-            title = video_info["title"]
-            channel = video_info["channel"]
-
-            if video_info["duration"] > 1200:
-                print(f"\033[32m{'Video too long:':<25}{title}\033[0m")
-                return
-
-            live_status = video_info.get("live_status")
-
-            if live_status == "is_live" or live_status == "is_upcoming":
-                print(f"\033[32m{'Livestream skipped:':<25}{title}\033[0m")
-                return
         except json.JSONDecodeError:
             print(f"\033[31m{'yt-dlp error:':<25}{yt_dlp_output.stderr}\033[0m")
+            return
+
+        title = video_info["title"]
+        channel = video_info["channel"]
+
+        if video_info["duration"] > 1200:
+            print(f"\033[32m{'Video too long:':<25}{title}\033[0m")
+            return
+
+        live_status = video_info.get("live_status")
+
+        if live_status == "is_live" or live_status == "is_upcoming":
+            print(f"\033[32m{'Livestream skipped:':<25}{title}\033[0m")
             return
 
         print(f"{'Title:':<25}{title}")
@@ -382,7 +382,7 @@ def add_to_queue(video_id, username):
 
         # Remove videos with blacklisted titles
         if re_blacklisted_words.search(title):
-            print(f"\033[35m{'Blacklisted title:':<25}{title}\033[0m")
+            print(f"\033[32m{'Blacklisted title:':<25}{title}\033[0m")
             return
 
         # Add the video to the recently played files list
@@ -471,19 +471,12 @@ def play_next():
 
     print(f"\033[33m{'Now playing:':<25}{title}\033[0m")
 
-    clean_title = title
-    for pattern, replacement in replacements:
-        clean_title = pattern.sub(replacement, clean_title)
+    if announcements_level >= 1:
+        clean_title = title
+        for pattern, replacement in replacements:
+            clean_title = pattern.sub(replacement, clean_title)
 
-    if random.randint(0, 99) < interlude_chance:
-        play_sound("interlude")
-
-    text_message_prefix = "[RADIO] "
-    text_message_suffix = f" ({video_id})"
-    truncated_title_length = 127 - len(text_message_prefix) - len(text_message_suffix)
-    truncated_title = " ".join(clean_title.split())[:truncated_title_length]
-
-    send_text_message(f"{text_message_prefix}{truncated_title}{text_message_suffix}")
+        speak_text(f"Now playing: {clean_title}.")
 
     with radio_lock:
         # Clear votes
@@ -509,11 +502,16 @@ def skip_current():
     global voting_open
     global sse_client
 
-    print(f"\033[36m{'Queue:':<25}{'Skipping the video'}\033[0m")
+    print(f"\033[36m{'Queue:':<25}{'Skipping the file'}\033[0m")
 
     voting_open = False
 
-    clear_text_message()
+    if announcements_level == 2:
+        Thread(
+            target=speak_text,
+            args=("Skipping the file.",),
+            daemon=True,
+        ).start()
 
     with radio_lock:
         client = sse_client
@@ -619,13 +617,6 @@ def start_log_watcher():
             if whitelisted_users and username not in whitelisted_users:
                 continue
 
-            # Clear the old text message
-            if re_text_message_signal.search(message) or (
-                last_text_message_time and (time.time() - last_text_message_time > 5)
-            ):
-                clear_text_message()
-                continue
-
             # Remove messages with blacklisted words
             if re_blacklisted_words.search(message):
                 continue
@@ -666,16 +657,20 @@ def start_log_watcher():
                         f"{username}\033[0m"
                     )
 
-                    if remaining_vote_count > 0:
-                        send_text_message(
-                            f"[RADIO] Remaining votes: {remaining_vote_count}"
-                        )
-
-                        Thread(
-                            target=play_sound,
-                            args=(remaining_vote_count,),
-                            daemon=True,
-                        ).start()
+                    if remaining_vote_count > 1:
+                        if announcements_level == 2:
+                            Thread(
+                                target=speak_text,
+                                args=(f"{remaining_vote_count} votes remaining.",),
+                                daemon=True,
+                            ).start()
+                    elif remaining_vote_count == 1:
+                        if announcements_level == 2:
+                            Thread(
+                                target=speak_text,
+                                args=("1 vote remaining.",),
+                                daemon=True,
+                            ).start()
                     # Skip the currently playing file if the required number of skip votes has been reached
                     else:
                         skip_current()

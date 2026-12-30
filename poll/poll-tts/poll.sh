@@ -76,7 +76,7 @@ declare -A vote_list
 
 re_line="^(\*DEAD\*|\*SPEC\*)?(\(TEAM\))? ?(.+) :   *(.+)"
 re_command=("^(![pP][oO][lL][lL]|[yY][eE][sS]|[nN][oO]) *(.+)?")
-re_vote="^yes|no$"
+re_vote="^(yes|no)$"
 re_repetition="(.{2,})\1{5,}"
 
 if (( ${#blacklisted_words[@]} )); then

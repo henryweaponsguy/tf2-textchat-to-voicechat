@@ -99,11 +99,13 @@ with open(console_log, "r", encoding="utf-8", errors="ignore") as log:
         # Extract usernames
         username = matched_line.group(2) or matched_line.group(4)
 
-        if username in kill_messages:
-            kill_message = random.choice(kill_messages[username])
+        if username not in kill_messages:
+            continue
 
-            Thread(
-                target=speak_text,
-                args=(kill_message,),
-                daemon=True,
-            ).start()
+        kill_message = random.choice(kill_messages[username])
+
+        Thread(
+            target=speak_text,
+            args=(kill_message,),
+            daemon=True,
+        ).start()

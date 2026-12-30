@@ -33,9 +33,9 @@ sound_dir = script_dir / "sounds"
 loudness_normalization = 1
 console_log = script_dir / "console.log"
 text_message_file = script_dir / "message.cfg"
-blacklisted_users = {}
-whitelisted_users = {}
-blacklisted_words = {}
+blacklisted_users = set()
+whitelisted_users = set()
+blacklisted_words = set()
 
 default_config_file = r"""
 # The length of the recently played list (-1 to make it infinite).

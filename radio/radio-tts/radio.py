@@ -39,9 +39,9 @@ required_vote_count = 7
 announcements_level = 2
 loudness_normalization = 1
 console_log = script_dir / "console.log"
-blacklisted_users = {}
-whitelisted_users = {}
-blacklisted_words = {}
+blacklisted_users = set()
+whitelisted_users = set()
+blacklisted_words = set()
 
 default_config_file = r"""
 # The length of the recently played list (-1 to make it infinite).
@@ -292,6 +292,7 @@ def normalize_audio_dynamic(audio_file, codec, sample_rate, channels):
     limiter_makeup = "0"
     brickwall_bypass = "0"
     brickwall_ceiling = "-1"
+    brickwall_release = "75"
 
     temp_file = audio_file.parent / f"{audio_file.name}-tmp{audio_file.suffix}"
 

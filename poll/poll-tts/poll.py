@@ -78,7 +78,7 @@ vote_list = {}
 
 re_line = re.compile(r"^(\*DEAD\*|\*SPEC\*)?(\(TEAM\))? ?(.+) :   *(.+)")
 re_command = re.compile(r"^((?i:!poll|yes|no)) *(.+)?")
-re_vote = re.compile(r"^yes|no$")
+re_vote = re.compile(r"^(yes|no)$")
 re_repetition = re.compile(r"(.{2,})\1{5,}")
 re_allowed_characters = re.compile(
     r"[^A-Za-z0-9\s!@#$%^&*()\-_=+[\]{};:'\",.<>/?\\|`~]"
