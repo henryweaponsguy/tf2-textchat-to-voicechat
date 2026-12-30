@@ -34,7 +34,7 @@ Text chat/voice chat scripts for TF2 available in Python and Bash. Run the scrip
 
 `stt-piper` - converts speech to text-to-speech (Piper). Allows stopping playback early using a keyword (e.g. 'stop')[^2] [^3]
 
-`stt-soundboard` - converts valid voice commands to sounds from the the `sounds/` directory[^1] [^3]
+`stt-soundboard` - converts valid voice commands to sounds from the `sounds/` directory[^1] [^3]
 
 `stt-text` - converts speech to text chat messages[^3] [^4]
 

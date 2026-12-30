@@ -58,7 +58,7 @@ def start_timer(duration):
             [
                 "mpv",
                 "--audio-device=pulse/virtual_speaker",
-                "--audio-client-name=sentence-mixer",
+                "--audio-client-name=timer",
                 "--no-video",
                 "--gapless-audio=yes",
                 "--really-quiet",
