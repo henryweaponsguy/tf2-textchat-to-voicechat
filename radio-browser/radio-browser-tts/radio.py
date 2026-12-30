@@ -41,9 +41,9 @@ recently_played_length = 7
 required_vote_count = 7
 announcements_level = 2
 console_log = script_dir / "console.log"
-blacklisted_users = {}
-whitelisted_users = {}
-blacklisted_words = {}
+blacklisted_users = set()
+whitelisted_users = set()
+blacklisted_words = set()
 
 default_config_file = r"""
 # The length of the recently played list (-1 to make it infinite).
