@@ -169,7 +169,7 @@ replacements = [
     (re.compile(r"\([A-Za-z0-9_-]+\)$"), ""),
     (
         re.compile(
-            r"[\[\(]( *([0-9]{4}|[48]k|hd|hq|music|official|remastered|audio|video|lyrics)){1,7}[\]\)] *",
+            r"[\[\(]( *([0-9]{4}|[48]k|hd|hq|music|official|remastered|audio|video|lyrics|lyric)){1,7}[\]\)] *",
             re.IGNORECASE,
         ),
         "",
