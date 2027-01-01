@@ -55,6 +55,7 @@ runtime_options=(
     --ro-bind "$script_dir/fortunes.txt" "/app/fortunes.txt"
 
     --setenv PULSE_SERVER "unix:/run/user/$UID/pulse/native"
+    --setenv HOME "/root"
 )
 
 exec bwrap "${runtime_options[@]}" "/app/fortune.py"

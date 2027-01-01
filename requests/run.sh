@@ -59,6 +59,7 @@ setup_options=(
     --bind "$venv" "$venv_sandboxed"
 
     --setenv PIP_CACHE_DIR "/pip-cache"
+    --setenv HOME "/root"
 )
 
 if [[ ! -x "$venv/bin/python3" ]]; then
@@ -131,6 +132,7 @@ runtime_options=(
     --ro-bind "$script_dir/requests.py" "/app/requests.py"
 
     --setenv PULSE_SERVER "unix:/run/user/$UID/pulse/native"
+    --setenv HOME "/root"
 )
 
 exec bwrap "${runtime_options[@]}" "/usr/bin/bash" -c '

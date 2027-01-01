@@ -57,6 +57,7 @@ runtime_options=(
     --ro-bind "$script_dir/voices" "/app/voices"
 
     --setenv PULSE_SERVER "unix:/run/user/$UID/pulse/native"
+    --setenv HOME "/root"
 )
 
 exec bwrap "${runtime_options[@]}" "/app/sentence_mixer.py"

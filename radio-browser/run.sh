@@ -3,8 +3,8 @@
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 
-virtual_speaker_name="radio_input"
-virtual_microphone_name="radio_output"
+virtual_speaker_name="radio_browser_input"
+virtual_microphone_name="radio_browser_output"
 virtual_cable_modules="/tmp/radio_virtual_cable_modules"
 
 
@@ -70,6 +70,7 @@ setup_options=(
     --bind "$appdata_dir" "$appdata_dir_sandboxed"
 
     --setenv PIP_CACHE_DIR "/pip-cache"
+    --setenv HOME "/root"
 )
 
 if [[ ! -x "$venv/bin/python3" ]]; then
@@ -199,6 +200,7 @@ runtime_options=(
     --bind "$script_dir/queue" "/app/queue"
 
     --setenv PULSE_SERVER "unix:/run/user/$UID/pulse/native"
+    --setenv HOME "/root"
 )
 
 exec bwrap "${runtime_options[@]}" "/usr/bin/bash" -c '
@@ -269,9 +271,9 @@ exec bwrap "${runtime_options[@]}" "/usr/bin/bash" -c '
     brickwall_release="75"
 
     ffmpeg \
-        -f "pulse" -name "Radio Input" -i "radio_output" \
+        -f "pulse" -name "radio_filter_input" -i "radio_browser_output" \
         -af "ladspa=file=/usr/lib/ladspa/master_me-ladspa.so:plugin=master_me:controls=$bypass|$target|$input_gain|$phase_l|$phase_r|$mono|$dc_blocker|$stereo_correct|$gate_bypass|$gate_threshold|$gate_attack|$gate_hold|$gate_release|$eq_bypass|$eq_highpass_freq|$eq_tilt_gain|$eq_side_gain|$eq_side_freq|$eq_side_bandwidth|$leveler_bypass|$leveler_speed|$leveler_brake_threshold|$leveler_max_plus|$leveler_max_minus|$kneecomp_bypass|$kneecomp_strength|$kneecomp_threshold|$kneecomp_attack|$kneecomp_release|$kneecomp_knee|$kneecomp_link|$kneecomp_fffb|$kneecomp_makeup|$kneecomp_drywet|$mscomp_bypass|$low_strength|$low_threshold|$low_attack|$low_release|$low_knee|$low_link|$low_crossover|$high_strength|$high_threshold|$high_attack|$high_release|$high_knee|$high_link|$high_crossover|$makeup|$limiter_bypass|$limiter_strength|$limiter_threshold|$limiter_attack|$limiter_release|$limiter_knee|$limiter_fffb|$limiter_makeup|$brickwall_bypass|$brickwall_ceiling|$brickwall_release" \
-        -f "pulse" -name "Radio Output" -device "virtual_speaker" "Radio Output" >/dev/null 2>&1 &
+        -f "pulse" -name "radio_filter_output" -device "virtual_speaker" "radio_filter_output" >/dev/null 2>&1 &
 
     "/app/radio.py"
 ' _ "$appdata_dir_sandboxed"

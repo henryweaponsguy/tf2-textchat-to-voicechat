@@ -31,8 +31,8 @@ trap exit_cleanup SIGINT SIGTERM EXIT
 
 
 # Default config
-recently_played_length=7
-required_vote_count=7
+recently_played_length=15
+required_vote_count=9
 announcements_level=2
 loudness_normalization=1
 console_log="${script_dir}/console.log"
@@ -43,10 +43,10 @@ declare -A blacklisted_words
 default_config_file="$(cat << 'EOF'
 # The length of the recently played list (-1 to make it infinite).
 # Files in the recently played list cannot be queued again
-recently_played_length=7
+recently_played_length=15
 
 # Required votes to skip the currently playing file
-required_vote_count=7
+required_vote_count=9
 
 # The level of announcements:
 # 2 - all announcements, 1 - disables voting announcements, 0 - no announcements
@@ -156,7 +156,7 @@ declare -A whitelisted_users_set
 
 replacements=(
     -e "s/\([A-Za-z0-9_-]+\)$//g"
-    -e "s/[[\(]( *([48]k|hd|hq|music|official|remastered|audio|video|lyrics)){1,7}[]\)] *//gI"
+    -e "s/[[\(]( *([0-9]{4}|[48]k|hd|hq|music|official|remastered|audio|video|lyrics|lyric)){1,7}[]\)] *//gI"
     -e "s/[-_]/,/g"
 )
 
@@ -257,7 +257,7 @@ normalize_audio_dynamic() {
     high_link="30"
     high_crossover="8000"
     makeup="1"
-    limiter_bypass="0"
+    limiter_bypass="1"
     limiter_strength="80"
     limiter_threshold="6"
     limiter_attack="3"

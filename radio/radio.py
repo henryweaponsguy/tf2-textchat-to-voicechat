@@ -26,8 +26,8 @@ signal.signal(signal.SIGTERM, exit_cleanup)
 
 
 # Default config
-recently_played_length = 7
-required_vote_count = 7
+recently_played_length = 15
+required_vote_count = 9
 interlude_chance = 100
 sound_dir = script_dir / "sounds"
 loudness_normalization = 1
@@ -40,10 +40,10 @@ blacklisted_words = set()
 default_config_file = r"""
 # The length of the recently played list (-1 to make it infinite).
 # Files in the recently played list cannot be queued again
-recently_played_length=7
+recently_played_length=15
 
 # Required votes to skip the currently playing file
-required_vote_count=7
+required_vote_count=9
 
 # Chance of playing a sound cue between files (0-100)
 interlude_chance=100
@@ -174,7 +174,7 @@ replacements = [
     (re.compile(r"\([A-Za-z0-9_-]+\)$"), ""),
     (
         re.compile(
-            r"[\[\(]( *([48]k|hd|hq|music|official|remastered|audio|video|lyrics)){1,7}[\]\)] *",
+            r"[\[\(]( *([0-9]{4}|[48]k|hd|hq|music|official|remastered|audio|video|lyrics|lyric)){1,7}[\]\)] *",
             re.IGNORECASE,
         ),
         "",
@@ -280,7 +280,7 @@ def normalize_audio_dynamic(audio_file, codec, sample_rate, channels):
     high_link = "30"
     high_crossover = "8000"
     makeup = "1"
-    limiter_bypass = "0"
+    limiter_bypass = "1"
     limiter_strength = "80"
     limiter_threshold = "6"
     limiter_attack = "3"
