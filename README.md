@@ -66,7 +66,7 @@ Text chat/voice chat scripts for TF2 in Python (with optional versions in Bash).
 
 ## How to run
 
-Create a [virtual cable](#scripts) and set it as the default input device in Steam (`Steam > Settings > Voice > Voice Input Device`) as TF2 may not recognize it otherwise
+Create a [virtual cable](#utility-scripts) and set it as the default input device in Steam (`Steam > Settings > Voice > Voice Input Device`) as TF2 may not recognize it otherwise
 
 Add `-condebug` to TF2's launch parameters (`Steam > Team Fortress 2 > Properties > Launch Options`). Alternatively, add `con_logfile <logfile location, e.g. console.log>` to TF2's `autoexec.cfg`
 
@@ -130,7 +130,7 @@ For better playback quality turn off these options as they may introduce distort
 
 Go into `Steam > Settings > Voice` and set `Voice Transmission Threshold` to `Off`, then scroll down and open `Advanced Options` and disable all of them (`Echo cancelation`, `Noise cancelation`, `Automatic volume/gain control`)
 
-### Scripts
+### Utility scripts
 
 `scripts/clear_console_log.sh` - truncates the `console.log` file in TF2's directory
 
