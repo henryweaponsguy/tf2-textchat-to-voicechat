@@ -53,6 +53,7 @@ runtime_options=(
     --ro-bind "$script_dir/get_espeak_voice.py" "/app/get_espeak_voice.py"
 
     --setenv PULSE_SERVER "unix:/run/user/$UID/pulse/native"
+    --setenv HOME "/root"
 )
 
 exec bwrap "${runtime_options[@]}" "/app/text_to_speech.py"

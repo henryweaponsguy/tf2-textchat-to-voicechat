@@ -55,6 +55,7 @@ runtime_options=(
     --ro-bind "$script_dir/sounds" "/app/sounds"
 
     --setenv PULSE_SERVER "unix:/run/user/$UID/pulse/native"
+    --setenv HOME "/root"
 )
 
 exec bwrap "${runtime_options[@]}" "/app/timer.py"

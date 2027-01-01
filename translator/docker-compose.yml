@@ -18,6 +18,8 @@ services:
     container_name: tf2-translator
     environment:
       PULSE_SERVER: unix:/run/user/${UID}/pulse/native
+      MT_MODEL_DIR: /app/models-translator
+      MT_CPU_ONLY: "true"
     volumes:
       # Files cannot be replaced, only modified. Otherwise Docker loses track of them.
       # Make sure "console.log" exists before starting the container,
@@ -27,7 +29,7 @@ services:
       - ./translator.py:/app/translator.py:ro
       - ./get_piper_voice.py:/app/get_piper_voice.py:ro
       - ./get_translation.py:/app/get_translation.py:ro
-      - ./models-translator:/root/.local/share/argos-translate
+      - ./models-translator:/app/models-translator
     devices:
       - /dev/snd
     ports:
@@ -38,3 +40,49 @@ services:
       - ALL
     tmpfs:
       - /tmp
+    # This needs to be run only once
+    # command:
+    #   [
+    #     "mtranserver",
+    #     "--download",
+    #     "da_en",
+    #     "en_da",
+    #     "de_en",
+    #     "en_de",
+    #     "en_es",
+    #     "es_en",
+    #     "en_fi",
+    #     "fi_en",
+    #     "en_fr",
+    #     "fr_en",
+    #     "en_hu",
+    #     "hu_en",
+    #     "en_it",
+    #     "it_en",
+    #     "en_ja",
+    #     "ja_en",
+    #     "en_ko",
+    #     "ko_en",
+    #     "en_nb",
+    #     "nb_en",
+    #     "en_nl",
+    #     "nl_en",
+    #     "en_pl",
+    #     "pl_en",
+    #     "en_pt",
+    #     "pt_en",
+    #     "en_ro",
+    #     "ro_en",
+    #     "en_ru",
+    #     "ru_en",
+    #     "en_sv",
+    #     "sv_en",
+    #     "en_tr",
+    #     "tr_en",
+    #     "en_uk",
+    #     "uk_en",
+    #     "en_zh-Hans",
+    #     "zh-Hans_en",
+    #     "en_zh-Hant",
+    #     "zh-Hant_en",
+    #   ]

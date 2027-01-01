@@ -138,6 +138,7 @@ EOF
 
         --setenv DISPLAY "$DISPLAY"
         --setenv WINEPREFIX "$appdata_dir_sandboxed/wine"
+        --setenv HOME "/root"
     )
 
     bwrap "${setup_options[@]}" "/bin/bash" -c '
@@ -200,6 +201,7 @@ runtime_options=(
 
     --setenv PULSE_SERVER "unix:/run/user/$UID/pulse/native"
     --setenv WINEPREFIX "$appdata_dir_sandboxed/wine"
+    --setenv HOME "/root"
 )
 
 exec bwrap "${runtime_options[@]}" "/usr/bin/bash" -c '

@@ -1,9 +1,7 @@
 FROM debian:latest
 
 RUN apt-get update && apt-get install -y \
-    bc \
     curl \
-    jq \
     pulseaudio \
     python3-venv \
     && rm -rf /var/lib/apt/lists/*
@@ -11,15 +9,17 @@ RUN apt-get update && apt-get install -y \
 
 WORKDIR /app
 
-RUN python3 -m venv .venv
-RUN /app/.venv/bin/pip install \
-    libretranslate
-RUN echo 'source /app/.venv/bin/activate' >> /root/.bashrc
-ENV PATH="/app/.venv/bin:${PATH}"
+RUN curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.42.0/install.sh | bash && \
+    . "/root/.nvm/nvm.sh" && \
+    RUN nvm install 26
+RUN npm install -g mtranserver@latest
 
-ENV ARGOS_CHUNK_TYPE=MINISBD
+RUN mkdir -p "/root/.config/mtran/server"
+RUN ln -s "/app/models-translator/records.json" "/root/.config/mtran/server/records.json"
 
+ENV MT_MODEL_DIR="/app/models-translator"
+ENV MT_CPU_ONLY=true
 
 EXPOSE 5001
 
-CMD ["libretranslate", "--host", "0.0.0.0", "--port", "5001", "--load-only", "cs,da,de,en,es,fi,fr,hu,it,ja,ko,nl,nb,pl,pt,ro,ru,sv,tr,uk,zh"]
+CMD ["mtranserver", "--host", "0.0.0.0", "--port", "5001", "--no-ui"]

@@ -1,6 +1,6 @@
 # Text chat scripts for Team Fortress 2
 
-Text chat/voice chat scripts for TF2 available in Python and Bash. Run the scripts in a Bubblewrap sandbox, use (rootless) Docker containers or check `Dockerfile` and `docker-compose.yml` files for dependencies and manual environment setup
+Text chat/voice chat scripts for TF2 in Python (with optional versions in Bash). Run the scripts in a Bubblewrap sandbox, use (rootless) Docker containers or check `Dockerfile` and `docker-compose.yml` files for dependencies and manual environment setup
 
 ---
 
@@ -20,7 +20,7 @@ Text chat/voice chat scripts for TF2 available in Python and Bash. Run the scrip
 
 `radio` - allows queuing YouTube videos to be downloaded and played next. Allows voting to skip the currently playing video[^1] [^4] [^5]
 
-`radio-browser` - `radio` modified to play videos directly in a web browser instead of downloading them (If using loudness normalization, pass the web browser audio output to the `radio_input` virtual cable input. Otherwise pass it to `virtual_speaker` directly)[^1] [^4] [^5]
+`radio-browser` - `radio` modified to play videos directly in a web browser instead of downloading them (if using loudness normalization, pass the web browser audio output to the `radio_browser_input` virtual cable input. Otherwise pass it to `virtual_speaker` directly)[^1] [^4] [^5]
 
 `requests` - logs requests to console for easier tracking (e.g. for music requests). Converts YouTube URLs to titles automatically
 
@@ -40,7 +40,7 @@ Text chat/voice chat scripts for TF2 available in Python and Bash. Run the scrip
 
 `timer` - starts a countdown timer[^1] [^6]
 
-`translator` - translates text messages to English (requires downloading a translation model before running)[^2]
+`translator` - translates text messages to English (requires downloading translation models before running) (the main version uses [Firefox machine translation](https://github.com/xxnuo/MTranServer/blob/main/docs/README_en.md), it is superior to the [LibreTranslate](https://libretranslate.com) version in every way)[^2]
 
 `tts-dectalk` - converts text messages to speech using [DECtalk](https://github.com/dectalk/dectalk) (also known as the Moonbase Alpha voice). The phoneme format works, although the maximum text message length limits it significantly
 
@@ -66,13 +66,13 @@ Text chat/voice chat scripts for TF2 available in Python and Bash. Run the scrip
 
 ## How to run
 
+Create a [virtual cable](#scripts) and set it as the default input device in Steam (`Steam > Settings > Voice > Voice Input Device`) as TF2 may not recognize it otherwise
+
 Add `-condebug` to TF2's launch parameters (`Steam > Team Fortress 2 > Properties > Launch Options`). Alternatively, add `con_logfile <logfile location, e.g. console.log>` to TF2's `autoexec.cfg`
 
 You can also add `-conclearlog` to automatically clear the `console.log` file on every launch
 
 Start TF2 at least once before starting a script/container so the `console.log` file is created
-
-Create a [virtual cable](#helpful-scripts) and set it as the default input device in Steam (`Steam > Settings > Voice > Voice Input Device`) as TF2 may not recognize it otherwise
 
 #### (Option 1) Bubblewrap sandbox
 
@@ -130,7 +130,7 @@ For better playback quality turn off these options as they may introduce distort
 
 Go into `Steam > Settings > Voice` and set `Voice Transmission Threshold` to `Off`, then scroll down and open `Advanced Options` and disable all of them (`Echo cancelation`, `Noise cancelation`, `Automatic volume/gain control`)
 
-### Helpful scripts
+### Scripts
 
 `scripts/clear_console_log.sh` - truncates the `console.log` file in TF2's directory
 
@@ -139,5 +139,7 @@ Go into `Steam > Settings > Voice` and set `Voice Transmission Threshold` to `Of
 `scripts/normalize_audio_files.sh` - normalizes the loudness of all audio files in a specified directory
 
 `scripts/normalize_audio_files_dynamic.sh` - normalizes the loudness (including within track) of all audio files in a specified directory
+
+`scripts/normalize_audio_files_master_me.sh` - normalizes the loudness (including within track) of all audio files in a specified directory using master_me
 
 `scripts/toggle_virtual_cable.sh` - creates/removes a virtual cable

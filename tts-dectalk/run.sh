@@ -75,6 +75,7 @@ if [[ "${1:-}" == "install" ]]; then
         --chdir /app
 
         --bind "$appdata_dir" "$appdata_dir_sandboxed"
+        --setenv HOME "/root"
     )
 
     bwrap "${setup_options[@]}" "/bin/bash" -c '
@@ -133,6 +134,7 @@ runtime_options=(
     --ro-bind "$script_dir/get_dectalk_voice.py" "/app/get_dectalk_voice.py"
 
     --setenv PULSE_SERVER "unix:/run/user/$UID/pulse/native"
+    --setenv HOME "/root"
 )
 
 exec bwrap "${runtime_options[@]}" "/usr/bin/bash" -c '

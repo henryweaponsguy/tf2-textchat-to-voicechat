@@ -4,6 +4,30 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 
 translation_server="http://127.0.0.1:5001/translate"
+detection_server="http://127.0.0.1:5001/detect"
+
+declare -A supported_languages=(
+    ["da"]=1
+    ["de"]=1
+    ["es"]=1
+    ["fi"]=1
+    ["fr"]=1
+    ["hu"]=1
+    ["it"]=1
+    ["ja"]=1
+    ["ko"]=1
+    ["nb"]=1
+    ["nl"]=1
+    ["pl"]=1
+    ["pt"]=1
+    ["ro"]=1
+    ["ru"]=1
+    ["sv"]=1
+    ["tr"]=1
+    ["uk"]=1
+    ["zh-Hans"]=1
+    ["zh-Hant"]=1
+)
 
 declare -A language_codes=(
     ["af"]="Afrikaans"
@@ -73,6 +97,8 @@ declare -A language_codes=(
     ["ur"]="Urdu"
     ["vi"]="Vietnamese"
     ["zh"]="Chinese"
+    ["zh-Hans"]="Chinese (Simplified)"
+    ["zh-Hant"]="Chinese (Traditional)"
     ["zh-cn"]="Chinese (Simplified)"
     ["zh-tw"]="Chinese (Traditional)"
 )
@@ -82,31 +108,50 @@ translate() {
     text="$1"
     [[ -z "$text" ]] && return
 
+    # Language detection
     data="$(
 cat <<EOF
 {
-    "q": "$text",
-    "source": "auto",
-    "target": "en"
-  }
+    "text": "$text",
+}
 EOF
 )"
 
-    IFS=$'\t' read language translated_text < <(
-        curl -X POST "$translation_server" -H "Content-Type: application/json" --data "$data" \
+    IFS=$'\t' read language < <(
+        curl -X POST "$detection_server" -H "Content-Type: application/json" --data "$data" \
             --silent --show-error |
-        jq -r '[.detectedLanguage.language, .translatedText] | @tsv'
+        jq -r '[.language] | @tsv'
     )
 
-    [[ "$language" == "en" ]] && return
+    if [[ "$language" == "en" ]] || [[ ! -v 'supported_languages[$language]' ]]; then
+        return
+    fi
 
     if [[ -v 'language_codes[$language]' ]]; then
         language="${language_codes[$language]}"
     fi
 
-    printf "%s\n%s\n%s\n%s\n" "$text" "[$language]" "$translated_text" "====================" >&2
+    # Translation
+    data="$(
+cat <<EOF
+{
+    "from": "auto",
+    "to": "en",
+    "text": "$text",
+    "html": "false"
+}
+EOF
+)"
 
-    "${script_dir}/get_piper_voice.sh" "$translated_text"
+    IFS=$'\t' read translation < <(
+        curl -X POST "$translation_server" -H "Content-Type: application/json" --data "$data" \
+            --silent --show-error |
+        jq -r '[.result] | @tsv'
+    )
+
+    printf "%s\n%s\n%s\n%s\n" "$text" "[$language]" "$translation" "====================" >&2
+
+    "${script_dir}/get_piper_voice.sh" "$translation"
 }
 
 
