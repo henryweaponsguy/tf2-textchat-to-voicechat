@@ -193,7 +193,7 @@ runtime_options=(
     --ro-bind "$script_dir/get_piper_voice.py" "/app/get_piper_voice.py"
     --ro-bind "$script_dir/get_translation.py" "/app/get_translation.py"
     --ro-bind "$script_dir/models-tts" "/app/models-tts"
-    --ro-bind "$script_dir/models-translator" "/app/models-translator"
+    --bind "$script_dir/models-translator" "/app/models-translator"
 
     --setenv PULSE_SERVER "unix:/run/user/$UID/pulse/native"
     --setenv HOME "/root"
